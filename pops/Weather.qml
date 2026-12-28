@@ -45,11 +45,11 @@ Pop {
         const axis = (top, full, hi, lo, unit, base, digits) => { const row = v => top + gh - Math.max(1, Math.min(gh, Math.round((v - base) / full * gh))), say = v => (v && digits ? v.toFixed(digits) : Math.round(v)) + unit; b.put(x + 3, row(hi), K.padL(say(hi), 4), c.val); if (row(lo) !== row(hi)) b.put(x + 3, row(lo), K.padL(say(lo), 4), c.dim); };
         const span = (vals, top, unit, col) => { const lo = Math.min(...vals), hi = Math.max(...vals), pad = Math.max(1, (hi - lo) * 0.25), full = hi - lo + pad; b.graph(gx, top, gw, gh, P.spread(vals, gw * 2).map(v => v - lo + pad), full, col); axis(top, full, hi, lo, unit, lo - pad); };
         b.put(x + 3, y + 9, "temperature", c.dim); span(d.temps, y + 10, "°");
-        const past = o < 0, wet = past ? d.sum >= 0.05 : d.rain.some(v => v > 0), on = Math.abs(o) < 2 ? name : "on " + name, n = d.next;
-        const head = past ? (wet ? `rain, mm an hour, ${d.sum.toFixed(1)} mm in all` : `0 mm of rain ${on}`) : wet ? "chance of rain" : d.rain.length ? `0% rain ${on}${n ? `, next: ${call(n.date, now)} around ${K.h12(String(n.hour))}, ${n.chance}%` : there(o + 1) ? ", none likely in the days after" : ""}` : "chance of rain, not known yet"; b.put(x + 3, mid, head, c.dim);
+        const past = o < 0, most = Math.round(Math.max(0, ...d.rain)), wet = past ? d.sum >= 0.05 : most >= 10, on = Math.abs(o) < 2 ? name : "on " + name, n = d.next;
+        const head = past ? (wet ? `rain, mm an hour, ${d.sum.toFixed(1)} mm in all` : `0 mm of rain ${on}`) : wet ? "chance of rain" : d.rain.length ? `${most}% rain ${on}${n ? `, next: ${call(n.date, now)} around ${K.h12(String(n.hour))}, ${n.chance}%` : there(o + 1) ? ", none likely in the days after" : ""}` : "chance of rain, not known yet"; b.put(x + 3, mid, head, c.dim);
         if (wet && past) { const hi = Math.max(...d.mm); b.graph(gx, mid + 1, gw, gh, P.spread(d.mm, gw * 2), Math.max(0.5, hi), "#7a7a7a"); axis(mid + 1, Math.max(0.5, hi), hi, 0, "", 0, 1); }
         else if (wet) { b.graph(gx, mid + 1, gw, gh, P.spread(d.rain, gw * 2), 100, "#7a7a7a"); axis(mid + 1, 100, Math.max(...d.rain), 0, "%", 0); }
-        else if (d.hums.length === 24 && head.length + 11 < w - 6) { b.put(gx + gw - 8, mid, "humidity", c.dim); span(d.hums, mid + 1, "%", "#7a7a7a"); }       // dry: the humidity in its place
+        else if (d.hums.length === 24 && head.length + 11 < w - 6) { b.put(gx + gw - 8, mid, "humidity", c.dim); span(d.hums, mid + 1, "%", "#7a7a7a"); }       // dry, or hardly a chance: the humidity in its place
         else for (let k = 0; k < gw; k++) b.put(gx + k, mid + gh, "⣀", "w.30");
         // the time of day at the place of the weather
         let from = 0, to = -9;
