@@ -129,3 +129,7 @@ For now they only work for an account named `user`. They need root to run with a
 ## Credits
 
 The idea for the pop-ups comes from [43PR's dotfiles](https://github.com/43PR/dotfiles), and the code here is new. If you use those dotfiles, the wallpaper window calls their script, which also adjusts the colours of other programs.
+
+## License
+
+[MIT](LICENSE)
