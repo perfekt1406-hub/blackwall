@@ -13,7 +13,8 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore; color: "transparent"; mask: Region {}
     WlrLayershell.namespace: "tui-frame"; WlrLayershell.layer: WlrLayer.Bottom
     readonly property var digits: ({ 0: [7,5,5,5,7], 1: [2,6,2,2,7], 2: [7,1,7,4,7], 3: [7,1,7,1,7], 4: [5,5,7,1,1], 5: [7,4,7,1,7], 6: [7,4,7,5,7], 7: [7,1,1,1,1], 8: [7,5,7,5,7], 9: [7,5,7,1,7], ":": [0,1,0,1,0] })
-    readonly property var list: Wins.here.filter(w => !w.float && !w.full)
+    // a maximized window covers the others: only that one gets glass
+    readonly property var list: Wins.here.some(w => w.full) ? Wins.here.filter(w => w.full) : Wins.here.filter(w => !w.float)
     Repeater {
         model: ScriptModel { values: win.list; objectProp: "id" }
         Item {
