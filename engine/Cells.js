@@ -91,3 +91,5 @@ Buf.prototype = {
         end(); return { html: out, bgs: bgs };
     }
 };
+// "14:05" -> "2:05 pm", seconds too; times are kept as 24 hours and only shown like this
+function h12(t) { var m = /^(\d{1,2})(:.*)?$/.exec(t || ""); return m ? (m[1] % 12 || 12) + (m[2] || "") + (m[1] % 24 < 12 ? " am" : " pm") : ""; }

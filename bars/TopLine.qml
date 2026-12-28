@@ -32,7 +32,7 @@ PanelWindow {
             q("MEM", Sys.memUsed.toFixed(1) + "G", "mem", "topmem");
             if (W > 130) q("NET", K.padL(P.rate(Sys.down), 5), "down", "wifi");
             if (Sys.hot) q("TMP", Math.round(Sys.tmp) + "°", "tmp", "top");
-            const t = Qt.formatDateTime(clk.date, "ddd d MMM  HH:mm:ss"); let r = W - t.length - 2; b.put(r, 0, " " + t + " ", C.ink, C.lab, 1); b.click(r, 0, t.length + 2, 1, () => win.open("calendar"));
+            const t = Qt.formatDate(clk.date, "ddd d MMM  ") + K.h12(Qt.formatTime(clk.date, "HH:mm:ss")); let r = W - t.length - 2; b.put(r, 0, " " + t + " ", C.ink, C.lab, 1); b.click(r, 0, t.length + 2, 1, () => win.open("calendar"));
             if (Wx.w && r - x > 40) { const s = `${Wx.w.temp}° ${Wx.w.sky}`; r -= s.length + 3; b.put(r, 0, s, C.val); b.click(r, 0, s.length, 1, () => win.open("weather")); }
             if (Rec.on) { const s = ` rec ${P.clock((Date.now() - Rec.since) / 1000)} `; r -= s.length + 2; b.put(r, 0, s, C.ink, C.lab, 1); b.click(r, 0, s.length, 1, () => Rec.stop()); }
             const p = win.player; if (p) { const s = K.fit([p.trackArtist, p.trackTitle].filter(Boolean).join("  "), Math.min(60, r - x - 5)); if (s.length > 6) { r -= s.length + 3; b.put(r, 0, s, C.dim); b.click(r, 0, s.length, 1, () => p.togglePlaying(), n => n > 0 ? p.previous() : p.next()); } }

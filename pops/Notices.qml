@@ -13,7 +13,7 @@ Pop {
         const h = vis + 5, x = b.w - w - 1, y = b.h - 3 - h; b.pop(x, y, w, h, "notifications", Noti.quietWord()); if (!L.length) b.put(x + 3, y + 2, "Nothing new", c.dim);
         rows.slice(from, from + vis).forEach((r, k) => {
             const yy = y + 2 + k; if (!r) return; if (Array.isArray(r)) { const e = b.put(x + 3, yy, K.fit(K.title(r[0].app), 40), c.lab, "", 1); if (r.length > 1) b.put(e + 1, yy, ` ${r.length} `, c.val, c.slab); return; }
-            const i = L.indexOf(r), on = i === sel, bg = on ? c.hover : ""; if (on) b.fill(x + 1, yy, w - 2, 1, bg); b.put(x + 5, yy, K.fit([r.head, r.body].filter(Boolean).join("  "), w - 16), on ? c.lab : c.val, bg); b.put(x + w - 8, yy, Qt.formatTime(new Date(r.at), "HH:mm"), c.dim, bg); b.click(x + 1, yy, w - 2, 1, () => { if (sel === i) { close(); Noti.openIt(r); } else sel = i; });
+            const i = L.indexOf(r), on = i === sel, bg = on ? c.hover : ""; if (on) b.fill(x + 1, yy, w - 2, 1, bg); b.put(x + 5, yy, K.fit([r.head, r.body].filter(Boolean).join("  "), w - 19), on ? c.lab : c.val, bg); b.put(x + w - 11, yy, K.padL(K.h12(Qt.formatTime(new Date(r.at), "HH:mm")), 8), c.dim, bg); b.click(x + 1, yy, w - 2, 1, () => { if (sel === i) { close(); Noti.openIt(r); } else sel = i; });
         });
         b.hints(x + 3, y + h - 2, [["enter", "open"], ["d", "remove"], ["a", "all of this app"], ["D", "everything"], ["q", "quiet"]]);
     }

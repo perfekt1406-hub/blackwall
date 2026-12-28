@@ -24,9 +24,9 @@ PanelWindow {
         }
     }
     Item {
-        visible: Wins.empty && !Wins.panels; x: 16; y: win.height - 240; width: 304; height: 180
+        visible: Wins.empty && !Wins.panels; x: 16; y: win.height - 240; width: 336; height: 180
         Glass { anchors.fill: parent }
         SystemClock { id: clk; precision: SystemClock.Minutes; onDateChanged: home.redraw() }
-        Grid { id: home; anchors.fill: parent; theme: Conf.theme; glow: Conf.fx; paint: b => { let x = 2; for (const ch of Qt.formatTime(clk.date, "HH:mm")) { const n = ch === ":" ? 1 : 3; win.digits[ch].forEach((v, j) => { for (let i = 0; i < n; i++) if (v >> (n - 1 - i) & 1) b.fill(x + i * 2, 1 + j, 2, 1, K.C.lab); }); x += n * 2 + 2; } b.put(2, 7, Qt.formatDate(clk.date, "dddd d MMMM"), K.C.val); } }
+        Grid { id: home; anchors.fill: parent; theme: Conf.theme; glow: Conf.fx; paint: b => { let x = 2; const [t, ap] = K.h12(Qt.formatTime(clk.date, "HH:mm")).split(" "); for (const ch of t) { const n = ch === ":" ? 1 : 3; win.digits[ch].forEach((v, j) => { for (let i = 0; i < n; i++) if (v >> (n - 1 - i) & 1) b.fill(x + i * 2, 1 + j, 2, 1, K.C.lab); }); x += n * 2 + 2; } b.put(x, 5, ap, K.C.val); b.put(2, 7, Qt.formatDate(clk.date, "dddd d MMMM"), K.C.val); } }
     }
 }

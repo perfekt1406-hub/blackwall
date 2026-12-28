@@ -26,5 +26,5 @@ Doc.prototype = {
 function chars(s) { return String(s).match(/[\ud800-\udbff][\udc00-\udfff]|[\s\S]/g) || []; }
 function name(text) { var L = String(text).split("\n").filter(function (l) { return l.trim(); })[0] || ""; return L.replace(/^#+\s*/, "").trim() || "empty note"; }
 function file(text) { return name(text).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "note"; }
-// "14:00 call mum" -> ["14:00", "call mum"]
-function plan(s) { var m = /^(\d{1,2})[:.](\d\d)\s+(.+)$/.exec(s.trim()); if (m && +m[1] < 24 && +m[2] < 60) return [("0" + m[1]).slice(-2) + ":" + m[2], m[3].trim()]; return ["", s.trim()]; }
+// "14:00 call mum", "2pm call mum" -> ["14:00", "call mum"]
+function plan(s) { var a = /^(\d{1,2})(?:[:.](\d\d))?\s*([ap])m\s+(.+)$/i.exec(s.trim()); if (a && +a[1] > 0 && +a[1] < 13 && +(a[2] || 0) < 60) return [("0" + (a[1] % 12 + (/p/i.test(a[3]) ? 12 : 0))).slice(-2) + ":" + (a[2] || "00"), a[4].trim()]; var m = /^(\d{1,2})[:.](\d\d)\s+(.+)$/.exec(s.trim()); if (m && +m[1] < 24 && +m[2] < 60) return [("0" + m[1]).slice(-2) + ":" + m[2], m[3].trim()]; return ["", s.trim()]; }
