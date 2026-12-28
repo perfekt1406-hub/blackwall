@@ -24,7 +24,7 @@ ShellRoot {
         Scope {
             id: sc
             required property var modelData
-            Frames { screen: sc.modelData } Desks { screen: sc.modelData } Floats { screen: sc.modelData } Tear { screen: sc.modelData } TopLine { screen: sc.modelData; onOpen: w => root.toggle(w) }
+            Frames { screen: sc.modelData } Desks { screen: sc.modelData } Floats { screen: sc.modelData } TopLine { screen: sc.modelData; onOpen: w => root.toggle(w) }
             BottomLine { id: bl; screen: sc.modelData; opened: layer.mode; typed: layer.typed; onOpen: w => root.toggle(w); Component.onCompleted: root.bottom = bl }
         }
     }

@@ -13,7 +13,7 @@ super(k.launcher, "toggle run"); super(k.sidepanel, "toggle side"); super("SHIFT
 set(k.shot, "screen"); set(k.shot_area, "shot"); set(k.ocr, "shot")
 set("XF86MonBrightnessUp", "brightness 1", { locked = true, repeating = true }); set("XF86MonBrightnessDown", "brightness -1", { locked = true, repeating = true })
 hl.layer_rule({ match = { namespace = "tui-bar|tui-pop|tui-frame" }, blur = true, ignore_alpha = 0.2 })
-hl.layer_rule({ match = { namespace = "tui-shot|tui-tear" }, no_anim = true })
+hl.layer_rule({ match = { namespace = "tui-shot" }, no_anim = true })
 -- a window stands 2 cells and 1 row inside its frame; between frames 2 cells across and 1 row down, as in the mockup
 hl.config({ general = { border_size = 0, gaps_in = { top = 30, right = 24, bottom = 30, left = 24 }, gaps_out = { top = 40, right = 32, bottom = 40, left = 32 } }, decoration = { rounding = 0, shadow = { enabled = false }, blur = { enabled = true, size = 7, passes = 3, brightness = 0.8, vibrancy = 0.1 } }, animations = { enabled = false } })
 -- the glass (tui-frame) already blurs what is behind it: a see-through window on top must not blur it again
