@@ -1,30 +1,59 @@
+// The weather now, and by scrolling (or j k, the arrows, a click on a day) the days before and after today.
 import QtQuick
 import "../core"
 import "../core/Parse.js" as P
 import "../engine/Cells.js" as K
 Pop {
     id: p
-    property int minute: 0
+    property int off: 0                 // days from today
+    property real turned: 0
     Timer { interval: 20000; running: p.active; repeat: true; onTriggered: p.host.redraw() }
     watch: Wx.got + "|" + Wx.failed
     readonly property var digits: ({ 0: [7,5,5,5,7], 1: [2,6,2,2,7], 2: [7,1,7,4,7], 3: [7,1,7,1,7], 4: [5,5,7,1,1], 5: [7,4,7,1,7], 6: [7,4,7,5,7], 7: [7,1,1,1,1], 8: [7,5,7,5,7], 9: [7,5,7,1,7], "-": [0,0,7,0,0], ":": [0,1,0,1,0] })
     function big(b, x, y, s, col) { for (const ch of s) { const n = ch === ":" ? 1 : 3; digits[ch].forEach((v, j) => { for (let i = 0; i < n; i++) if (v >> (n - 1 - i) & 1) b.fill(x + i * 2, y + j, 2, 1, col); }); x += n * 2 + 2; } return x; }
+    function open() { off = 0; }
+    // ---- days: only those with all their hours can be shown
+    function today() { const W = Wx.w, i = W.all.findIndex(d => d.day === P.dayAt(Date.now(), W.offset)); return i < 0 || W.all[i].temps.length < 24 ? W.at : i; }
+    function there(n) { const d = Wx.w ? Wx.w.all[today() + n] : null; return !!d && d.temps.length === 24; }
+    function go(n) { if (there(n)) off = n; host.redraw(); }
+    // one day at a time, however hard a touchpad pushes
+    function turn(n) { const t = Date.now(); if (t - turned < 100) return; turned = t; go(off + (n > 0 ? -1 : 1)); }
+    function key(k) { const d = { j: 1, l: 1, Down: 1, Right: 1, k: -1, h: -1, Up: -1, Left: -1 }[k]; if (d) go(off + d); else if (k === "t") go(0); else return false; return true; }
+    function fmt(day, f) { const [Y, M, D] = day.split("-"); return Qt.formatDate(new Date(+Y, M - 1, +D, 12), f).toLowerCase(); }
+    // "tomorrow", "thursday" within a week, else "9 jan"
+    function call(day, now, brief) { const n = P.daysTo(now, day); return n === 0 ? "today" : n === 1 ? "tomorrow" : n === -1 ? "yesterday" : fmt(day, Math.abs(n) > 6 ? "d MMM" : brief ? "ddd" : "dddd"); }
     function draw(b) { const W = Wx.w, w = Math.min(92, b.w - 2), h = W ? 26 : 5, x = b.w - w - 1; b.pop(x, 1, w, h, "weather", K.fit(Wx.place.toLowerCase(), 24)); panel(b, x, 1, w, h); }
     // also drawn by the window on desktop 5, in whatever size that has
     function panel(b, x, y, w, h) {
         const W = Wx.w, gh = Math.max(2, Math.floor((h - 13) / 2)), mid = y + 10 + gh; if (!W) { b.put(x + 3, y + 2, Wx.failed ? "No weather right now. Trying again every 30 seconds" : "Asking for the weather", c.dim); return; }
-        const e = big(b, x + 3, y + 2, String(W.temp), c.lab); b.put(e - 1, y + 2, "°C", c.val); const tx = Math.max(x + 18, e + 4); [[W.sky, c.lab], [`feels like ${W.feels}°`, c.val], [`wind ${W.wind} km/h, ${W.dir}`, c.val], [`humidity ${W.hum}%`, c.val], [`sun ${K.h12(W.rise)} to ${K.h12(W.set)}`, c.dim]].forEach((t, i) => b.put(tx, y + 2 + i, t[0], t[1], "", i === 0));
-        if (w > 84) { const lo = Math.min(...W.days.map(d => d.lo)), hi = Math.max(...W.days.map(d => d.hi)), sc = 15 / Math.max(1, hi - lo), wx = x + w - 46; W.days.forEach((d, i) => { const yy = y + 2 + i, [Y, M, D] = d.day.split("-"); b.put(wx, yy, Qt.formatDate(new Date(+Y, M - 1, +D, 12), "ddd").toLowerCase(), c.dim); b.put(wx + 4, yy, K.fit(d.sky, 14), c.val); b.put(wx + 18, yy, K.padL(d.lo, 4) + "°", c.dim); for (let k = 0; k < 15; k++) b.put(wx + 24 + k, yy, "▌", k >= Math.floor((d.lo - lo) * sc) && k < Math.max(Math.floor((d.lo - lo) * sc) + 1, Math.round((d.hi - lo) * sc)) ? c.val : "w.13"); b.put(wx + 39, yy, K.padL(d.hi, 3) + "°", c.lab); }); }
-        const gw = w - 11, gx = x + 8, mn = Math.min(...W.temps), mx = Math.max(...W.temps), pad = Math.max(1, (mx - mn) * 0.25), t = P.spread(W.temps, gw * 2).map(v => v - mn + pad); b.put(x + 3, y + 9, "temperature", c.dim); b.graph(gx, y + 10, gw, gh, t, mx - mn + pad);
-        // the axis: the highest and lowest of the day, each at its height
-        const axis = (top, full, hi, lo, unit, base) => { const row = v => top + gh - Math.max(1, Math.min(gh, Math.round((v - base) / full * gh))); b.put(x + 3, row(hi), K.padL(Math.round(hi) + unit, 4), c.val); if (row(lo) !== row(hi)) b.put(x + 3, row(lo), K.padL(Math.round(lo) + unit, 4), c.dim); };
-        axis(y + 10, mx - mn + pad, mx, mn, "°", mn - pad);
-        const wet = W.rain.some(v => v > 0), n = W.next, [Y, M, D] = n ? n.date.split("-") : [], next = n ? `next: ${n.day === 1 ? "tomorrow" : Qt.formatDate(new Date(+Y, M - 1, +D, 12), "dddd").toLowerCase()} around ${K.h12(String(n.hour))}, ${n.chance}%` : "none likely in the coming days";
-        b.put(x + 3, mid, wet ? "chance of rain" : W.rain.length ? `0% rain today, ${next}` : "chance of rain, no numbers right now", c.dim); if (wet) { b.graph(gx, mid + 1, gw, gh, P.spread(W.rain, gw * 2), 100, "#7a7a7a"); axis(mid + 1, 100, Math.max(...W.rain), 0, "%", 0); }
-        else if (W.hums.length > 1 && gw > 58) { const lo = Math.min(...W.hums), hi = Math.max(...W.hums), p = Math.max(1, (hi - lo) * 0.25); b.put(gx + gw - 8, mid, "humidity", c.dim); b.graph(gx, mid + 1, gw, gh, P.spread(W.hums, gw * 2).map(v => v - lo + p), hi - lo + p, "#7a7a7a"); axis(mid + 1, hi - lo + p, hi, lo, "%", lo - p); }       // dry: the humidity in its place
+        b.click(x, y, w, h, () => {}, n => turn(n));
+        const a = today(), o = there(off) ? off : 0, d = W.all[a + o], now = W.all[a].day, name = call(d.day, now), list = w > 84, wx = x + w - 43;
+        // the numbers: of this moment, or of the whole day
+        const e = big(b, x + 3, y + 2, String(o ? d.hi : W.temp), c.lab); b.put(e - 1, y + 2, "°C", c.val); const tx = Math.max(x + 18, e + 4), sun = [`sun ${K.h12(d.rise)} to ${K.h12(d.set)}`, c.dim];
+        (o ? [[Math.abs(o) === 1 ? `${name}, ${fmt(d.day, "ddd d MMM")}` : fmt(d.day, "dddd d MMMM"), c.lab], [d.sky, c.val], [`high ${d.hi}°, low ${d.lo}°`, c.val], [`wind ${d.wind} km/h, ${d.dir}`, c.val], sun]
+            : [[W.sky, c.lab], [`feels like ${W.feels}°`, c.val], [`wind ${W.wind} km/h, ${W.dir}`, c.val], [`humidity ${W.hum}%`, c.val], sun]).forEach((t, i) => b.put(tx, y + 2 + i, K.fit(t[0], (list ? wx - 1 : x + w - 2) - tx), t[1], "", i === 0));
+        // the six days after it
+        const L = list ? W.all.slice(a + o + 1, a + o + 7) : [], lo6 = Math.min(...L.map(d => d.lo)), sc = 12 / Math.max(1, Math.max(...L.map(d => d.hi)) - lo6);
+        L.forEach((d, i) => {
+            const yy = y + 2 + i, from = Math.floor((d.lo - lo6) * sc), to = Math.max(from + 1, Math.round((d.hi - lo6) * sc)); b.put(wx, yy, fmt(d.day, "ddd"), c.dim); b.put(wx + 4, yy, K.fit(d.sky, 14), c.val); b.put(wx + 18, yy, K.padL(d.lo, 4) + "°", c.dim); for (let k = 0; k < 12; k++) b.put(wx + 24 + k, yy, "▌", k >= from && k < to ? c.val : "w.13"); b.put(wx + 36, yy, K.padL(d.hi, 3) + "°", c.lab);
+            if (there(o + 1 + i)) b.click(wx, yy, 40, 1, () => go(o + 1 + i));
+        });
+        // the way to other days
+        const gw = w - 11, gx = x + 8, nav = [[o - 1, "‹ ", ""], [0, "", ""], [o + 1, "", " ›"]].filter(([n], i) => there(n) && (i !== 1 || Math.abs(o) > 1)).map(([n, l, r]) => [n, l + call(W.all[a + n].day, now, true) + r]); let nx = gx + gw - nav.reduce((s, t) => s + t[1].length, 0) - 3 * Math.max(0, nav.length - 1);
+        if (nx > x + 16) for (const [n, s] of nav) { b.put(nx, y + 9, s, c.val); b.click(nx - 1, y + 9, s.length + 2, 1, () => go(n)); nx += s.length + 3; }
+        // the graphs. The axis: the highest and lowest of the day, each at its height
+        const axis = (top, full, hi, lo, unit, base, digits) => { const row = v => top + gh - Math.max(1, Math.min(gh, Math.round((v - base) / full * gh))), say = v => (v && digits ? v.toFixed(digits) : Math.round(v)) + unit; b.put(x + 3, row(hi), K.padL(say(hi), 4), c.val); if (row(lo) !== row(hi)) b.put(x + 3, row(lo), K.padL(say(lo), 4), c.dim); };
+        const span = (vals, top, unit, col) => { const lo = Math.min(...vals), hi = Math.max(...vals), pad = Math.max(1, (hi - lo) * 0.25), full = hi - lo + pad; b.graph(gx, top, gw, gh, P.spread(vals, gw * 2).map(v => v - lo + pad), full, col); axis(top, full, hi, lo, unit, lo - pad); };
+        b.put(x + 3, y + 9, "temperature", c.dim); span(d.temps, y + 10, "°");
+        const past = o < 0, wet = past ? d.sum >= 0.05 : d.rain.some(v => v > 0), on = Math.abs(o) < 2 ? name : "on " + name, n = d.next;
+        const head = past ? (wet ? `rain, mm an hour, ${d.sum.toFixed(1)} mm in all` : `0 mm of rain ${on}`) : wet ? "chance of rain" : d.rain.length ? `0% rain ${on}${n ? `, next: ${call(n.date, now)} around ${K.h12(String(n.hour))}, ${n.chance}%` : there(o + 1) ? ", none likely in the days after" : ""}` : "chance of rain, not known yet"; b.put(x + 3, mid, head, c.dim);
+        if (wet && past) { const hi = Math.max(...d.mm); b.graph(gx, mid + 1, gw, gh, P.spread(d.mm, gw * 2), Math.max(0.5, hi), "#7a7a7a"); axis(mid + 1, Math.max(0.5, hi), hi, 0, "", 0, 1); }
+        else if (wet) { b.graph(gx, mid + 1, gw, gh, P.spread(d.rain, gw * 2), 100, "#7a7a7a"); axis(mid + 1, 100, Math.max(...d.rain), 0, "%", 0); }
+        else if (d.hums.length === 24 && head.length + 11 < w - 6) { b.put(gx + gw - 8, mid, "humidity", c.dim); span(d.hums, mid + 1, "%", "#7a7a7a"); }       // dry: the humidity in its place
         else for (let k = 0; k < gw; k++) b.put(gx + k, mid + gh, "⣀", "w.30");
         // the time of day at the place of the weather
-        const u = new Date(Date.now() + W.offset * 1000), hr = u.getUTCHours() + u.getUTCMinutes() / 60, cx = gx + Math.round(Math.min(1, hr / 23) * (gw - 1)), s = ` ${K.h12(u.toISOString().slice(11, 16))} `, sx = Math.max(gx, Math.min(gx + gw - s.length, cx - Math.floor(s.length / 2))); for (let j = y + 10; j <= mid + gh; j++) if (j !== mid) b.put(cx, j, "│", c.lab, "", 1); b.fill(sx - 1, y + h - 2, s.length + 2, 1); b.put(sx, y + h - 2, s, c.ink, c.lab, 1);
-        for (let k = 0; k < 24; k += 3) { const lx = gx + Math.round(k / 23 * (gw - 2)), l = (k % 12 || 12) + (k < 12 ? "a" : "p"); if (lx + l.length < sx || lx > sx + s.length) b.put(lx, y + h - 2, l, c.dim); }
+        let from = 0, to = -9;
+        if (!o) { const u = new Date(Date.now() + W.offset * 1000), hr = u.getUTCHours() + u.getUTCMinutes() / 60, cx = gx + Math.round(Math.min(1, hr / 23) * (gw - 1)), s = ` ${K.h12(u.toISOString().slice(11, 16))} `; from = Math.max(gx, Math.min(gx + gw - s.length, cx - Math.floor(s.length / 2))); to = from + s.length; for (let j = y + 10; j <= mid + gh; j++) if (j !== mid) b.put(cx, j, "│", c.lab, "", 1); b.put(from, y + h - 2, s, c.ink, c.lab, 1); }
+        for (let k = 0; k < 24; k += 3) { const lx = gx + Math.round(k / 23 * (gw - 2)), l = (k % 12 || 12) + (k < 12 ? "a" : "p"); if (lx + l.length < from || lx > to) b.put(lx, y + h - 2, l, c.dim); }
     }
 }

@@ -64,6 +64,7 @@ ShellRoot {
         function text(): string { return layer.text(); }
         function mode(): string { return layer.mode; }
         function click(x: int, y: int): string { return String(layer.clickAt(x, y)); }
+        function wheel(x: int, y: int, n: int): string { return String(layer.wheelAt(x, y, n)); }
         function ctrl(k: string): void { layer.ctrl(k); }
         function toastText(): string { return toasts.text(); }
         function toastClick(x: int, y: int, right: bool): string { return String(toasts.clickAt(x, y, right ? Qt.RightButton : Qt.LeftButton)); }

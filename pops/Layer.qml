@@ -33,6 +33,7 @@ PanelWindow {
     function ctrl(k) { if (pop && pop.ctrl) pop.ctrl(k); redraw(); }
     function text() { grid.draw(); if (!pop || !grid.buf) return ""; const L = []; for (let y = 0; y < grid.buf.h; y++) { const t = grid.buf.text(y).replace(/ +$/, ""); if (t) L.push(t); } return L.join("\n"); }
     function clickAt(x, y) { const r = grid.buf ? grid.buf.at(x, y, false) : null; if (r) r.fn(Qt.LeftButton, x - r.x); redraw(); return !!r; }
+    function wheelAt(x, y, n) { const r = grid.buf ? grid.buf.at(x, y, true) : null; if (r) r.wheel(n); redraw(); return !!r; }
     Sound { id: sound; host: win } Wifi { id: wifi; host: win } Blue { id: blue; host: win } Battery { id: battery; host: win } Tray { id: tray; host: win } Top { id: top; host: win } Power { id: power; host: win } Note { id: note; host: win } Clip { id: clip; host: win } Notices { id: notices; host: win } Calendar { id: cal; host: win } Run { id: run; host: win } JobList { id: jobs; host: win } Weather { id: weather; host: win } Record { id: record; host: win } Walls { id: walls; host: win } Settings { id: settings; host: win }
     Repeater { model: win.panes; Item { id: pn; required property var modelData; readonly property bool im: !!modelData.img; x: modelData.x * 8 + (im ? 0 : 4); y: modelData.y * 20 + (im ? 0 : 9); width: modelData.w * 8 - (im ? 0 : 8); height: modelData.h * 20 - (im ? 0 : 19)
         Glass { anchors.fill: parent; visible: !pn.im; dark: Math.max(0.3, Conf.dark - 0.14) }

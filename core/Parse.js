@@ -34,15 +34,31 @@ function leftByDrops(d, stop, nowMs) { if (d.length < 3) return 0; var a = d[Mat
 var SKY = { 0: "clear", 1: "mostly clear", 2: "partly cloudy", 3: "cloudy", 45: "fog", 48: "freezing fog", 51: "light drizzle", 53: "drizzle", 55: "heavy drizzle", 56: "icy drizzle", 57: "icy drizzle", 61: "light rain", 63: "rain", 65: "heavy rain", 66: "icy rain", 67: "icy rain", 71: "light snow", 73: "snow", 75: "heavy snow", 77: "snow grains", 80: "showers", 81: "showers", 82: "heavy showers", 85: "snow showers", 86: "snow showers", 95: "thunderstorm", 96: "storm, hail", 99: "storm, hail" };
 function sky(c) { return SKY[c] || "unknown"; }
 function from8(d) { return ["north", "north east", "east", "south east", "south", "south west", "west", "north west"][Math.round((((d || 0) % 360) + 360) % 360 / 45) % 8]; }
-// null when the answer is not usable
-// the first hour from now on with a chance of rain worth naming: { day: 0 today, hour, chance }, or null
-function nextRain(h, now, offset) { var a = h.precipitation_probability || [], u = new Date(now + offset * 1000), today = u.toISOString().slice(0, 10), from = (h.time || []).indexOf(today + "T" + ("0" + u.getUTCHours()).slice(-2) + ":00"); if (from < 0) return null; for (var i = from; i < a.length; i++) if (a[i] >= 30) return { day: Math.floor(i / 24) - Math.floor(from / 24), date: h.time[i].slice(0, 10), hour: i % 24, chance: Math.round(a[i]) }; return null; }
+// the date at the place of the weather
+function dayAt(now, offset) { return new Date(now + offset * 1000).toISOString().slice(0, 10); }
+// days from date a to date b, both "2026-12-28"
+function daysTo(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 864e5); }
+// the first hour from hour number `from` on with a chance of rain worth naming: { date, hour, chance }, or null
+function nextRain(h, from) { var a = h.precipitation_probability || [], t = h.time || []; for (var i = Math.max(0, from); i < a.length && i < t.length; i++) if (a[i] >= 30) return { date: t[i].slice(0, 10), hour: i % 24, chance: Math.round(a[i]) }; return null; }
+// The answer of open-meteo.com. Now: temp, feels, sky, wind, dir, hum. all: the days it knows, past ones too, `at` is the place of today. null when it is not usable
 function weather(text, now) {
-    try { var j = JSON.parse(text), c = j.current, h = j.hourly, d = j.daily; if (!c || typeof c.temperature_2m !== "number" || !h || !h.temperature_2m || h.temperature_2m.length < 24) return null;
-        return { temp: Math.round(c.temperature_2m), feels: Math.round(c.apparent_temperature), sky: sky(c.weather_code), wind: Math.round(c.wind_speed_10m || 0), dir: from8(c.wind_direction_10m), hum: Math.round(c.relative_humidity_2m || 0), temps: h.temperature_2m.slice(0, 24), rain: (h.precipitation_probability || []).slice(0, 24).map(function (v) { return v || 0; }), hums: (h.relative_humidity_2m || []).slice(0, 24).filter(function (v) { return typeof v === "number"; }), next: nextRain(h, now || Date.now(), j.utc_offset_seconds || 0), rise: String(d.sunrise[0]).slice(11, 16), set: String(d.sunset[0]).slice(11, 16), offset: j.utc_offset_seconds || 0,
-            days: d.time.map(function (t, i) { return { day: t, sky: sky(d.weather_code[i]), lo: Math.round(d.temperature_2m_min[i]), hi: Math.round(d.temperature_2m_max[i]) }; }).slice(1, 7) };
+    try {
+        var j = JSON.parse(text), c = j.current, h = j.hourly, d = j.daily, off = j.utc_offset_seconds || 0; if (!c || !num(c.temperature_2m) || !h || !h.temperature_2m || h.temperature_2m.length < 24) return null;
+        var u = now || Date.now(), today = dayAt(u, off), first = Math.max(0, d.time.indexOf(today)), hour = new Date(u + off * 1000).getUTCHours();
+        var get = function (k, i) { return (d[k] || [])[i]; }, hours = function (k, i) { return (h[k] || []).slice(i * 24, i * 24 + 24); };
+        var all = d.time.map(function (t, i) {
+            var rain = hours("precipitation_probability", i), mm = hours("precipitation", i).map(function (v) { return v || 0; }), sum = get("precipitation_sum", i);
+            return { day: t, sky: sky(get("weather_code", i)), lo: get("temperature_2m_min", i), hi: get("temperature_2m_max", i), rise: String(get("sunrise", i) || "").slice(11, 16), set: String(get("sunset", i) || "").slice(11, 16), wind: Math.round(get("wind_speed_10m_max", i) || 0), dir: from8(get("wind_direction_10m_dominant", i)),
+                temps: hours("temperature_2m", i).filter(num), hums: hours("relative_humidity_2m", i).filter(num), mm: mm, sum: num(sum) ? sum : mm.reduce(function (a, b) { return a + b; }, 0),
+                rain: rain.filter(num).length < 12 ? [] : rain.map(function (v) { return v || 0; }),       // the last day often has no chance yet
+                next: nextRain(h, i * 24 + (i === first ? hour : 0)) };
+        }).filter(function (x) { return num(x.lo) && num(x.hi); });
+        all.forEach(function (x) { x.lo = Math.round(x.lo); x.hi = Math.round(x.hi); });
+        var at = all.findIndex(function (x) { return x.day === d.time[first]; }); if (at < 0 || all[at].temps.length < 24) at = 0; if (!all[at] || all[at].temps.length < 24) return null;
+        return { temp: Math.round(c.temperature_2m), feels: Math.round(c.apparent_temperature), sky: sky(c.weather_code), wind: Math.round(c.wind_speed_10m || 0), dir: from8(c.wind_direction_10m), hum: Math.round(c.relative_humidity_2m || 0), rise: all[at].rise, set: all[at].set, offset: off, at: at, all: all };
     } catch (e) { return null; }
 }
+function num(v) { return typeof v === "number" && isFinite(v); }
 // 24 values to n, straight lines between them
 function spread(a, n) { var o = []; for (var i = 0; i < n; i++) { var p = n < 2 ? 0 : i / (n - 1) * (a.length - 1), k = Math.floor(p), b = k + 1 < a.length ? a[k + 1] : a[k]; o.push(a[k] + (b - a[k]) * (p - k)); } return o; }
 // ---- jobs ----
