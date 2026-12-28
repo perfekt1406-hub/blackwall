@@ -9,14 +9,11 @@ import "../core/Edit.js" as E
 import "../core/Parse.js" as P
 import "../pops"
 
-FloatingWindow {
+Frame {
     id: win
     property string kind: ""
-    signal gone()
-    title: kind; color: "transparent"; implicitWidth: 640; implicitHeight: 400
-    onClosed: gone()
-    readonly property bool seen: Wins.ws === (["cpu", "memory", "processes", "network", "disks"].includes(kind) ? 4 : 5)
-    onSeenChanged: if (seen) { if (kind === "processes") Procs.look(); g.redraw(); }
+    property bool seen: false
+    onSeenChanged: { if (kind === "notes") { Notes.busy = seen; if (seen) Notes.scan(); else note.store(); } if (seen) { if (kind === "processes") Procs.look(); g.redraw(); } }
     // ---- cpu, network: with every reading; processes: every 3 seconds; only while in view
     Binding { target: Sys; property: "wide"; value: win.seen; when: win.kind === "cpu" }
     Connections { target: Sys; enabled: win.seen && ["cpu", "memory", "network"].includes(win.kind); function onTick() { g.redraw(); } }
@@ -33,6 +30,8 @@ FloatingWindow {
     Weather { id: wx; host: host }
     Component.onCompleted: { if (kind === "notes") note.open(); if (kind === "calendar") cal.open(); }
     Component.onDestruction: if (kind === "notes") note.closed()
+    // the list of notes comes a moment after the start: then the newest one, not an empty page
+    Connections { target: Notes; enabled: win.kind === "notes"; function onChanged() { if (!note.path && !note.dirty && Notes.files.length && note.doc.text().replace(/^#+\s*$/, "") === "") note.load(Notes.files[0].path); g.redraw(); } }
     Connections { target: Wx; enabled: win.kind === "weather"; function onGotChanged() { g.redraw(); } function onFailedChanged() { g.redraw(); } }
     Timer { interval: 20000; running: win.seen && win.kind === "weather"; repeat: true; onTriggered: g.redraw() }
     // ---- music
@@ -77,13 +76,14 @@ FloatingWindow {
             const parts = [["prev", () => p.previous()], [p.isPlaying ? "pause" : "play ", () => p.togglePlaying()], ["next", () => p.next()]]; let x = Math.floor((b.w - 19) / 2); for (const [t, fn] of parts) { b.put(x, b.h - 2, t, C.val); b.click(x, b.h - 2, t.length, 1, fn); x += t.length + 3; }
         }
     })
-    readonly property bool on: { const w = Wins.here.find(q => q.id === Wins.active); return !!w && w.own && w.name === kind; }
+    name: K.title(kind); on: g.activeFocus && g.Window.active
     onOnChanged: g.redraw()
     Grid {
-        id: g; anchors.fill: parent; theme: Conf.theme; glow: Conf.fx; focus: true; paint: b => { const f = win.draws[win.kind]; if (f) f(b); }
+        id: g; x: 16; y: 20; width: win.width - 32; height: win.height - 40; theme: Conf.theme; glow: Conf.fx; paint: b => { const f = win.draws[win.kind]; if (f) f(b); }
         Keys.onPressed: e => {
             const p = host.pop, N = { [Qt.Key_Escape]: "Escape", [Qt.Key_Return]: "Enter", [Qt.Key_Enter]: "Enter", [Qt.Key_Tab]: "Tab", [Qt.Key_Backspace]: "Backspace", [Qt.Key_Delete]: "Delete", [Qt.Key_Up]: "Up", [Qt.Key_Down]: "Down", [Qt.Key_Left]: "Left", [Qt.Key_Right]: "Right", [Qt.Key_Home]: "Home", [Qt.Key_End]: "End" }; if (win.kind === "music" && win.player && e.text === " ") { win.player.togglePlaying(); return; } if (!p || (e.modifiers & Qt.MetaModifier)) return;
             if ((e.modifiers & Qt.ControlModifier) && e.key >= Qt.Key_A && e.key <= Qt.Key_Z) { if (p.ctrl && e.key !== Qt.Key_F) p.ctrl(String.fromCharCode(e.key).toLowerCase()); } else { const k = N[e.key] || e.text; if (k) p.key(k); } g.redraw(); e.accepted = true;
         }
     }
+    MouseArea { anchors.fill: parent; z: 1; acceptedButtons: Qt.AllButtons; onPressed: m => { g.forceActiveFocus(); m.accepted = false; } }
 }

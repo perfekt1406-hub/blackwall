@@ -24,7 +24,7 @@ ShellRoot {
         Scope {
             id: sc
             required property var modelData
-            Frames { screen: sc.modelData } Floats { screen: sc.modelData } Tear { screen: sc.modelData } TopLine { screen: sc.modelData; onOpen: w => root.toggle(w) }
+            Frames { screen: sc.modelData } Desks { screen: sc.modelData } Floats { screen: sc.modelData } Tear { screen: sc.modelData } TopLine { screen: sc.modelData; onOpen: w => root.toggle(w) }
             BottomLine { id: bl; screen: sc.modelData; opened: layer.mode; typed: layer.typed; onOpen: w => root.toggle(w); Component.onCompleted: root.bottom = bl }
         }
     }
@@ -34,7 +34,6 @@ ShellRoot {
     function shoot(how) { if (lock.locked) return; layer.close(); osd.shown = false; shot.screen = root.here; shot.start(how); }
     Lock { id: lock }
     Connections { target: lock; function onLockedChanged() { if (lock.locked) layer.close(); } }
-    Desks {}
     readonly property var live: Live      // night light, pointer, see-through apps: must exist from the start
     Side { id: side; screen: root.here; onOpen: w => root.toggle(w) }
     Toasts { id: toasts; screen: root.here; aside: side.shown ? 48 * 8 : 0 }

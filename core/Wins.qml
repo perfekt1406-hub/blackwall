@@ -19,7 +19,8 @@ Singleton {
     readonly property string key: JSON.stringify([ws, active, here])
     // "org.kde.okular" -> "okular"
     function short(n) { const p = String(n).split(".").filter(Boolean); return (p.length > 2 ? p[p.length - 1] : String(n)).toLowerCase(); }
-    function nameOf(id) { const w = all.find(x => x.ws === id); return !w ? "empty" : w.own ? (id === 4 ? "system" : "daily") : short(w.name); }
+    readonly property bool panels: Conf.desks && (ws === 4 || ws === 5)      // these two hold the shell's own panels, no windows
+    function nameOf(id) { if (Conf.desks && (id === 4 || id === 5)) return id === 4 ? "system" : "daily"; const w = all.find(x => x.ws === id); return !w ? "empty" : short(w.name); }
     property var dead: []
     Timer { interval: 3000; running: !s.sample; onTriggered: real.running = true }
     Process { id: real; command: ["hyprctl", "clients", "-j"]; stdout: StdioCollector { onStreamFinished: { try { const L = JSON.parse(text).map(o => o.address); s.dead = Hyprland.toplevels.values.map(t => t.lastIpcObject).filter(o => o && o.address && !L.includes(o.address)).map(o => o.address); } catch (e) {} } } }

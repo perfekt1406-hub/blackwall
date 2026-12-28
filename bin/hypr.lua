@@ -18,10 +18,6 @@ hl.layer_rule({ match = { namespace = "tui-shot|tui-tear" }, no_anim = true })
 hl.config({ general = { border_size = 0, gaps_in = { top = 30, right = 24, bottom = 30, left = 24 }, gaps_out = { top = 40, right = 32, bottom = 40, left = 32 } }, decoration = { rounding = 0, shadow = { enabled = false }, blur = { enabled = true, size = 7, passes = 3, brightness = 0.8, vibrancy = 0.1 } }, animations = { enabled = false } })
 -- the glass (tui-frame) already blurs what is behind it: a see-through window on top must not blur it again
 hl.window_rule({ match = { class = ".*" }, no_blur = true })
--- the shell's own windows on desktops 4 and 5: { desktop, beside which one, on which side }, as in the mockup
-local own = { cpu = { 4 }, processes = { 4, "cpu", "d" }, network = { 4, "processes", "r" }, disks = { 4, "network", "d" }, memory = { 4, "cpu", "r" }, notes = { 5 }, weather = { 5, "notes", "r" }, calendar = { 5, "weather", "d" }, music = { 5, "calendar", "r" } }
-hl.window_rule({ match = { class = "org.quickshell", title = "^(cpu|processes|network|disks|memory)$" }, workspace = "4 silent", no_initial_focus = true })
-hl.window_rule({ match = { class = "org.quickshell", title = "^(notes|weather|calendar|music)$" }, workspace = "5 silent", no_initial_focus = true })
 -- a new window always opens in the bottom right corner: just before it gets its place, the tile in that corner becomes the
 -- one that is split, and the new one takes its right or lower half. Floating windows (dialogs) are not touched.
 local function corner(id)
@@ -39,20 +35,23 @@ local function from_code(w)
     local f = io.open("/proc/" .. math.floor(w.pid) .. "/environ", "rb"); if not f then return false end
     local e = "\0" .. (f:read("a") or ""); f:close(); return e:find("\0KITTY_WINDOW_ID=", 1, true) ~= nil
 end
+-- desktops 4 and 5 hold the shell's panels (setting: tui_desks in live.lua): windows go to the last other desktop
+local function shut(ws) return tui_desks and ws and (ws.id == 4 or ws.id == 5) end
+local function away(w, follow)
+    local to = tui_last or 1; hl.dispatch(hl.dsp.window.move({ workspace = to, follow = follow, window = sel(w) }))
+end
+function tui_clear() for _, w in ipairs(hl.get_windows()) do if shut(w.workspace) then away(w, false) end end end
 local was = nil         -- what had the keyboard just before a window opens
 for _, s in ipairs(tui_events or {}) do pcall(function() s:remove() end) end
 hl.config({ dwindle = { preserve_split = true, force_split = 2, use_active_for_splits = true } })
 tui_events = {
+    hl.on("workspace.active", function(ws) if ws and ws.id and ws.id > 0 and ws.id ~= 4 and ws.id ~= 5 then tui_last = ws.id end end),
+    hl.on("window.move_to_workspace", function(w) pcall(function() if w and shut(w.workspace) then away(w, true) end end) end),
     hl.on("window.open_early", function(w)
         local ok, err = pcall(function()
             was = nil; if not w then return end
             local now = hl.get_active_window(); if now then was = { address = now.address, full = now.fullscreen or 0 } end
             if w.floating then return end
-            local o = w.class == "org.quickshell" and own[w.title]
-            if o then
-                if o[2] then for _, x in ipairs(hl.get_workspace_windows(o[1])) do if x.class == "org.quickshell" and x.title == o[2] then quietly(function() hl.dispatch(hl.dsp.focus({ window = sel(x) })); hl.config({ dwindle = { split_width_multiplier = o[3] == "d" and 2.9 or 0.12 } }) end) end end end
-                return
-            end
             local ws = w.workspace or hl.get_active_workspace(); if not ws or not now then return end
             -- Hyprland ends maximized and full screen for a new window anyway; done first, the places of the tiles are true
             local f = ws.has_fullscreen and ws.fullscreen_window; if f then hl.dispatch(hl.dsp.window.fullscreen_state({ internal = 0, client = 0, window = sel(f) })) end
@@ -62,7 +61,7 @@ tui_events = {
     end),
     hl.on("window.open", function(w)
         local ok, err = pcall(function()
-            hl.config({ dwindle = { split_width_multiplier = 1.0 } })
+            if w and shut(w.workspace) then was = nil; away(w, not from_code(w)); return end
             local p = was; was = nil; if not p or not w or p.address == w.address or not from_code(w) then return end
             local old = hl.get_window("address:" .. p.address); if not old or not old.mapped then return end
             quietly(function() hl.dispatch(hl.dsp.focus({ window = "address:" .. p.address })); if p.full > 0 then hl.dispatch(hl.dsp.window.fullscreen_state({ internal = p.full, client = p.full, window = "address:" .. p.address })) end end)
@@ -72,3 +71,4 @@ tui_events = {
 }
 -- night light, pointer, keyboard, see-through apps: written by the settings
 pcall(dofile, (os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/tui-desktop/live.lua")
+if tui_clear then pcall(tui_clear) end

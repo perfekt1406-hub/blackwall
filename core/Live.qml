@@ -24,6 +24,7 @@ Singleton {
         const i = Conf.input, a = [], t = []; if (i.speed !== undefined) a.push(`sensitivity = ${Number(i.speed).toFixed(2)}`); if (i.repeat !== undefined) a.push(`repeat_rate = ${Math.round(i.repeat)}`); if (/^[a-z]{2,8}$/.test(i.layout || "")) a.push(`kb_layout = "${i.layout}"`); if (i.natural !== undefined) t.push(`natural_scroll = ${!!i.natural}`); if (i.tap !== undefined) t.push(`tap_to_click = ${!!i.tap}`); if (t.length) a.push(`touchpad = { ${t.join(", ")} }`);
         const o = (Math.max(60, Math.min(100, Conf.apps)) / 100).toFixed(2), L = ["-- written by tui-desktop's settings"]; if (a.length) L.push(`hl.config({ input = { ${a.join(", ")} } })`);
         L.push(`hl.config({ decoration = { screen_shader = "${warm ? glsl : ""}" } })`);
+        L.push(`tui_desks = ${Conf.desks}`, "if tui_clear then pcall(tui_clear) end");
         L.push(`hl.window_rule({ match = { class = "negative:^(kitty|host-terminal|org\\\\.quickshell|mpv|vlc|gimp.*|krita|imv|swayimg|polytrack.*|BambuStudio|steam_app.*)$" }, opacity = "${o} override ${o} override 1.0 override" })`); return L.join("\n") + "\n";
     }
     onLuaChanged: soon.restart()

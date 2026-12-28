@@ -8,7 +8,7 @@ Item {
     property int cw: 8
     property int ch: 20
     property int cols: Math.floor(width / cw)
-    property int rows: Math.floor(height / ch)
+    property int rows: Math.max(0, Math.floor(height / ch))
     property string theme: "mono"
     property var paint: null
     property var buf: null
