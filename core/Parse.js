@@ -34,9 +34,11 @@ var SKY = { 0: "clear", 1: "mostly clear", 2: "partly cloudy", 3: "cloudy", 45: 
 function sky(c) { return SKY[c] || "unknown"; }
 function from8(d) { return ["north", "north east", "east", "south east", "south", "south west", "west", "north west"][Math.round((((d || 0) % 360) + 360) % 360 / 45) % 8]; }
 // null when the answer is not usable
-function weather(text) {
+// the first hour from now on with a chance of rain worth naming: { day: 0 today, hour, chance }, or null
+function nextRain(h, now, offset) { var a = h.precipitation_probability || [], u = new Date(now + offset * 1000), today = u.toISOString().slice(0, 10), from = (h.time || []).indexOf(today + "T" + ("0" + u.getUTCHours()).slice(-2) + ":00"); if (from < 0) return null; for (var i = from; i < a.length; i++) if (a[i] >= 30) return { day: Math.floor(i / 24) - Math.floor(from / 24), date: h.time[i].slice(0, 10), hour: i % 24, chance: Math.round(a[i]) }; return null; }
+function weather(text, now) {
     try { var j = JSON.parse(text), c = j.current, h = j.hourly, d = j.daily; if (!c || typeof c.temperature_2m !== "number" || !h || !h.temperature_2m || h.temperature_2m.length < 24) return null;
-        return { temp: Math.round(c.temperature_2m), feels: Math.round(c.apparent_temperature), sky: sky(c.weather_code), wind: Math.round(c.wind_speed_10m || 0), dir: from8(c.wind_direction_10m), hum: Math.round(c.relative_humidity_2m || 0), temps: h.temperature_2m.slice(0, 24), rain: (h.precipitation_probability || []).slice(0, 24).map(function (v) { return v || 0; }), rise: String(d.sunrise[0]).slice(11, 16), set: String(d.sunset[0]).slice(11, 16), offset: j.utc_offset_seconds || 0,
+        return { temp: Math.round(c.temperature_2m), feels: Math.round(c.apparent_temperature), sky: sky(c.weather_code), wind: Math.round(c.wind_speed_10m || 0), dir: from8(c.wind_direction_10m), hum: Math.round(c.relative_humidity_2m || 0), temps: h.temperature_2m.slice(0, 24), rain: (h.precipitation_probability || []).slice(0, 24).map(function (v) { return v || 0; }), next: nextRain(h, now || Date.now(), j.utc_offset_seconds || 0), rise: String(d.sunrise[0]).slice(11, 16), set: String(d.sunset[0]).slice(11, 16), offset: j.utc_offset_seconds || 0,
             days: d.time.map(function (t, i) { return { day: t, sky: sky(d.weather_code[i]), lo: Math.round(d.temperature_2m_min[i]), hi: Math.round(d.temperature_2m_max[i]) }; }).slice(1, 7) };
     } catch (e) { return null; }
 }
