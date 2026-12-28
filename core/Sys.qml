@@ -1,0 +1,60 @@
+pragma Singleton
+// Live readings, taken once for everything that shows them. No programs are started for this except one look for the sensors.
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Services.UPower
+import "Parse.js" as P
+
+Singleton {
+    id: s
+    property real cpu: 0
+    property real gpu: -1
+    property real tmp: -1
+    property real memPct: 0
+    property real memUsed: 0
+    property real down: 0
+    property real up: 0
+    property bool hot: false            // on above 70, off below 64, so it does not flicker
+    property var hist: ({ cpu: [], gpu: [], mem: [], tmp: [], down: [] })
+    property int bright: -1
+    property int brightMax: 0
+    signal brightSet()
+    function setBright(v) { if (brightMax < 1) return; bright = Math.max(5, Math.min(100, Math.round(v))); held = Date.now(); Do.run(["brightnessctl", "-q", "set", bright + "%"]); brightSet(); }
+    property real held: 0               // just set here: do not read the old value back over it
+    signal tick()
+    property var lastCpu: null
+    property var lastNet: null
+    property real lastAt: 0
+    readonly property var bat: UPower.displayDevice
+    readonly property bool hasBat: !!bat && bat.ready && bat.isLaptopBattery
+    readonly property int batPct: hasBat ? Math.round(bat.percentage * 100) : -1
+    readonly property bool plugged: !UPower.onBattery
+    property var drops: []
+    property int batLeft: 0             // seconds until the clean shutdown; 0 = not known yet
+    function drain() { if (!hasBat || plugged) { drops = []; batLeft = 0; return; } const d = drops; if (!d.length || batPct < d[d.length - 1][1]) d.push([Date.now(), batPct]); else if (batPct > d[d.length - 1][1]) d.length = 0; batLeft = P.leftByDrops(d, Conf.stopAt, Date.now()); }
+    function keep(k, v) { const a = hist[k]; a.push(v); if (a.length > 600) a.shift(); }
+    function read(f) { if (!f.path) return ""; f.reload(); return f.text() || ""; }
+    function sample() {
+        const c = P.cpuTimes(read(fStat)), l = P.cpuLoad(lastCpu, c); if (l !== null) { cpu = l; keep("cpu", l); } lastCpu = c;
+        const m = P.memory(read(fMem)); memPct = m.pct; memUsed = m.used; keep("mem", m.pct);
+        const n = P.traffic(read(fNet), Conf.netCard), t = Date.now(); if (lastNet && t > lastAt) { down = Math.max(0, n.down - lastNet.down) * 1000 / (t - lastAt); up = Math.max(0, n.up - lastNet.up) * 1000 / (t - lastAt); keep("down", down); } lastNet = n; lastAt = t; if (n.down + n.up > 0) Web.count(n.down + n.up);
+        const g = parseInt(read(fGpu)); if (!isNaN(g)) { gpu = g; keep("gpu", g); }
+        const h = parseInt(read(fTmp)); if (!isNaN(h)) { tmp = h / 1000; keep("tmp", tmp); hot = tmp > (hot ? 64 : 70); }
+        drain();
+        if (brightMax > 0 && Date.now() - held > 1500) { const v = parseInt(read(fBri)); if (!isNaN(v)) bright = Math.round(v / brightMax * 100); }
+        tick();
+    }
+    FileView { id: fStat; path: "/proc/stat"; blockLoading: true; printErrors: false }
+    FileView { id: fMem; path: "/proc/meminfo"; blockLoading: true; printErrors: false }
+    FileView { id: fNet; path: "/proc/net/dev"; blockLoading: true; printErrors: false }
+    FileView { id: fBri; blockLoading: true; printErrors: false }
+    FileView { id: fGpu; blockLoading: true; printErrors: false }
+    FileView { id: fTmp; blockLoading: true; printErrors: false }
+    Process {
+        running: true
+        command: ["sh", "-c", "for b in /sys/class/backlight/*; do [ -r $b/brightness ] && echo bri $b/brightness $(cat $b/max_brightness) && break; done; for f in /sys/class/drm/card*/device/gpu_busy_percent; do [ -r $f ] && echo gpu $f && break; done; for n in k10temp coretemp amdgpu; do for h in /sys/class/hwmon/*; do [ \"$(cat $h/name)\" = $n ] && [ -r $h/temp1_input ] && echo tmp $h/temp1_input && exit; done; done"]
+        stdout: StdioCollector { onStreamFinished: { for (const l of text.split("\n")) { const p = l.split(" "); if (p[0] === "gpu") fGpu.path = p[1]; if (p[0] === "bri") { fBri.path = p[1]; brightMax = parseInt(p[2]) || 0; } if (p[0] === "tmp") fTmp.path = p[1]; } } }
+    }
+    Timer { interval: 2000; running: true; repeat: true; triggeredOnStart: true; onTriggered: s.sample() }
+}

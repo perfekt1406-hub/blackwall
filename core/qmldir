@@ -1,0 +1,12 @@
+singleton Sys Sys.qml
+singleton Conf Conf.qml
+singleton Do Do.qml
+singleton Snd Snd.qml
+singleton Notes Notes.qml
+singleton Plans Plans.qml
+singleton Noti Noti.qml
+singleton Procs Procs.qml
+singleton Jobs Jobs.qml
+singleton Wx Wx.qml
+singleton Web Web.qml
+singleton Rec Rec.qml

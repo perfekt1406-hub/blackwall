@@ -1,0 +1,4 @@
+BACK=${PIC:-/home/user/.cache/tui-look/w/$(jq -r '.[3]' /home/user/.cache/tui-look/w/list.json)} qs -p $SRC/test/back >/dev/null 2>&1 & sleep 2.5
+q tui toggle note >/dev/null; sleep .3; q test type "workshop"; key Enter Enter; q test type "- [ ] M3 screws"; key Enter; q test type "PETG, black"; sleep .3; key Escape
+notify-send -a Telegram "Anna" "are you there?"; notify-send -a Files -h int:value:62 "Copying to card" "214 files"; q tui toggle run >/dev/null; q test type fi; sleep .5; grim $T/p1.png; key Escape; sleep 6
+q tui toggle weather >/dev/null; sleep .5; grim $T/p2.png; key Escape; q tui theme purple; q tui toggle calendar >/dev/null; key a; q test type "14:30 call the workshop"; key Enter; sleep .3; key Escape; q tui toggle settings >/dev/null; sleep .5; grim $T/p3.png; key Escape; q tui theme red; q tui toggle note >/dev/null; sleep .5; grim $T/p4.png; key Escape; q tui theme mono; q tui lock; sleep 1; grim $T/p5.png || true

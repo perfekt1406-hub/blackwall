@@ -1,0 +1,7 @@
+(wtype -s 40000 -k Shift_L &); sleep .4
+q tui toggle sound >/dev/null; q tui lock; sleep 1.2; ok "locked" 'q test locked | grep -q "^true true"' 'q test locked'; ok "pop-ups closed" '[ -z "$(q test mode)" ]'; grim $T/lock.png 2>/dev/null
+wtype -s 200 -k Return -s 100; sleep .3; ok "empty does nothing" 'q test locked | grep -q "^true true $"' 'q test locked'
+wtype -s 200 "wrong" -k Return -s 100; sleep 1; ok "wrong stays locked" 'q test locked | grep -q "^true true Wrong password, try again"' 'q test locked'; wtype -s 200 "Right!ä" -k BackSpace -k Return -s 100; sleep 1; ok "nearly right stays locked" 'q test locked | grep -q "^true.*2 times"' 'q test locked'
+wtype -s 200 "junk" -k Escape "Right!ä" -k Return -s 100; sleep 1; ok "right one unlocks" 'q test locked | grep -q "^false"' 'q test locked'
+q tui lock; sleep .8; q tui toggle run >/dev/null; sleep .3; ok "nothing opens over the lock" '[ -z "$(q test mode)" ]' 'q test mode'; kill -9 $QS; sleep .8; ok "still locked when the shell dies" '! grim $T/after.png 2>/dev/null || [ "$(magick $T/after.png -resize 1x1 txt:- | grep -c "#3A4048")" = 0 ]'; qs -p "$SRC" >>qs.log 2>&1 & QS=$!; sleep 4; q tui lock; sleep 1; ok "a new shell can take the lock over" 'q test locked | grep -q "^true true"' 'q test locked'; wtype -s 200 "Right!ä" -k Return -s 100; sleep 1; ok "and unlock" 'q test locked | grep -q "^false"' 'q test locked'
+grep -c "Right!" qs.log | grep -qx 0 || { BAD=$((BAD+1)); echo "FAIL the password is in the log"; }

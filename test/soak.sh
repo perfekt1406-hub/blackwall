@@ -1,0 +1,3 @@
+# two hundred pop-ups: does it grow, does it slow down
+m() { ps -o rss= -p $QS; }; q tui toggle settings >/dev/null; sleep 1; q tui close; a=$(m); for r in 1 2 3 4; do for w in run note calendar notices settings walls weather clipboard sound wifi jobs top; do q tui toggle $w >/dev/null; q test type "jk" >/dev/null; done; q tui close; echo "round $r: $(m) kB, cpu $(ps -o time= -p $QS)"; done
+b=$(m); ok "no steady growth" '[ $((b - a)) -lt 90000 ]' 'echo $a $b'; sleep 5; c0=$(awk "{print \$14+\$15}" /proc/$QS/stat); sleep 10; c1=$(awk "{print \$14+\$15}" /proc/$QS/stat); echo "idle: $(( (c1-c0) * 10 / 100 ))% of a core"; ok "quiet when idle" '[ $((c1-c0)) -lt 60 ]' 'echo $((c1-c0))'
