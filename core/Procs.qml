@@ -15,6 +15,8 @@ Singleton {
     property real uptime: 0
     readonly property bool naming: who.running
     signal looked(bool first)
+    // about how many watts a program takes: a share of what the battery gives, by CPU time; -1 on the charger
+    function watts(g) { if (Sys.watts < 0.5) return -1; const all = progs.reduce((n, q) => n + q.cpu, 0); return all > 0 ? Sys.watts * g.cpu / Math.max(all, 50) : 0; }
     function look() { if (!cat.running) cat.running = true; }
     function took(t) {
         const i = t.indexOf("\n"), up = parseFloat(t.slice(0, i)) || 0, st = P.stats(t.slice(i + 1)), now = Date.now(), first = !before || now - at > 60000, L = P.programs(st, before, (now - at) / 1000, 100, names), by = {}, start = {};

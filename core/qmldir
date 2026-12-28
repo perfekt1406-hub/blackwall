@@ -11,3 +11,4 @@ singleton Wx Wx.qml
 singleton Web Web.qml
 singleton Rec Rec.qml
 singleton Wins Wins.qml
+singleton Live Live.qml

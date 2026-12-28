@@ -17,7 +17,8 @@ case $1 in
     [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ] || { echo "Run this in a terminal on the desktop."; exit 1; }
     systemctl --user -q is-active $UNIT && { echo "Already on."; exit 0; }
     qs list --all >/dev/null 2>&1 || true
-    systemd-run --user --quiet --collect --unit=$UNIT -p KillMode=mixed -p TimeoutStopSec=5 -E WAYLAND_DISPLAY="$WAYLAND_DISPLAY" -E HYPRLAND_INSTANCE_SIGNATURE="$HYPRLAND_INSTANCE_SIGNATURE" -E XDG_CURRENT_DESKTOP="$XDG_CURRENT_DESKTOP" -E PATH="$PATH" -E QS_ICON_THEME=Papirus "$DIR/bin/tui-desktop" run || { echo "Could not start."; exit 1; }
+    more=(); for v in XDG_SESSION_TYPE XDG_SESSION_ID XDG_SEAT XDG_VTNR XDG_BACKEND QT_QPA_PLATFORM XCURSOR_SIZE XCURSOR_THEME BROWSER; do [ -n "${!v}" ] && more+=(-E "$v=${!v}"); done
+    systemd-run --user --quiet --collect --unit=$UNIT -p KillMode=mixed -p TimeoutStopSec=5 -E WAYLAND_DISPLAY="$WAYLAND_DISPLAY" -E HYPRLAND_INSTANCE_SIGNATURE="$HYPRLAND_INSTANCE_SIGNATURE" -E XDG_CURRENT_DESKTOP="$XDG_CURRENT_DESKTOP" -E PATH="$PATH" -E QS_ICON_THEME=Papirus "${more[@]}" "$DIR/bin/tui-desktop" run || { echo "Could not start."; exit 1; }
     for _ in $(seq 40); do sleep .25; qs -p "$DIR" ipc show >/dev/null 2>&1 && { echo "On. Back with: tui-desktop off"; exit 0; }; done
     echo "It did not come up, going back. Why: $LOG"; "$0" off; exit 1 ;;
   run)    # inside the unit

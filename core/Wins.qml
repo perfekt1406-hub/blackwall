@@ -10,7 +10,7 @@ Singleton {
     readonly property string sample: Quickshell.env("TUI_WINS") || ""        // tests: a file instead of Hyprland
     property var fake: ({ ws: 1, active: "", windows: [] })
     readonly property int ws: sample ? fake.ws : Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
-    readonly property var all: sample ? fake.windows : Hyprland.toplevels.values.map(t => t.lastIpcObject).filter(o => o && o.at && o.mapped !== false && !o.hidden).map(o => ({ id: o.address, x: o.at[0], y: o.at[1], w: o.size[0], h: o.size[1], ws: o.workspace ? o.workspace.id : 0, name: o["class"] || o.initialClass || "", title: o.title || "", last: o.focusHistoryID, float: !!o.floating, full: Number(o.fullscreen) > 0 }))
+    readonly property var all: sample ? fake.windows : Hyprland.toplevels.values.map(t => t.lastIpcObject).filter(o => o && o.at && o.mapped !== false && !o.hidden && !dead.includes(o.address)).map(o => ({ id: o.address, x: o.at[0], y: o.at[1], w: o.size[0], h: o.size[1], ws: o.workspace ? o.workspace.id : 0, name: /quickshell/.test(o["class"]) ? o.title : o["class"] || o.initialClass || "", own: /quickshell/.test(o["class"]), title: /quickshell/.test(o["class"]) ? "" : o.title || "", last: o.focusHistoryID, float: !!o.floating, full: Number(o.fullscreen) > 0 }))
     // right after the start Quickshell does not know the focused window yet; Hyprland's own order does
     readonly property string active: { if (sample) return fake.active; const t = Hyprland.activeToplevel; if (t) return "0x" + String(t.address).replace(/^0x/, ""); const w = here.find(x => x.last === 0); return w ? w.id : ""; }
     readonly property string title: { const w = here.find(x => x.id === active); return w ? w.title : ""; }
@@ -19,7 +19,10 @@ Singleton {
     readonly property string key: JSON.stringify([ws, active, here])
     // "org.kde.okular" -> "okular"
     function short(n) { const p = String(n).split(".").filter(Boolean); return (p.length > 2 ? p[p.length - 1] : String(n)).toLowerCase(); }
-    function nameOf(id) { const w = all.find(x => x.ws === id); return w ? short(w.name) : "empty"; }
+    function nameOf(id) { const w = all.find(x => x.ws === id); return !w ? "empty" : w.own ? (id === 4 ? "system" : "daily") : short(w.name); }
+    property var dead: []
+    Timer { interval: 3000; running: !s.sample; onTriggered: real.running = true }
+    Process { id: real; command: ["hyprctl", "clients", "-j"]; stdout: StdioCollector { onStreamFinished: { try { const L = JSON.parse(text).map(o => o.address); s.dead = Hyprland.toplevels.values.map(t => t.lastIpcObject).filter(o => o && o.address && !L.includes(o.address)).map(o => o.address); } catch (e) {} } } }
     function look() { if (!sample) Hyprland.refreshToplevels(); }
     property real moved: 0
     onKeyChanged: moved = Date.now()

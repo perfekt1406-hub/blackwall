@@ -13,6 +13,8 @@ Singleton {
     function say(text, bad) { said(text, !!bad); }
     function note(what) { log.push(what); }
     function run(cmd) { note("run " + cmd.join(" ")); if (!test) Quickshell.execDetached(cmd); }
+    // the shell runs as a service and lacks what a session tells its programs: without XDG_SESSION_TYPE Spotify looks for X11 and quits
+    function launch(a) { act("launch " + a.id, () => Quickshell.execDetached({ command: (a.runInTerminal ? ["kitty"] : []).concat(a.command), workingDirectory: a.workingDirectory || Quickshell.env("HOME"), environment: { XDG_SESSION_TYPE: "wayland" } })); }
     function act(what, fn) { note(what); if (!test) fn(); }
     // stop, pause or go on: only processes that are still the same ones (number and start time)
     function signalAll(sig, name, pids) {

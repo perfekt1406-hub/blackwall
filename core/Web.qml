@@ -21,7 +21,7 @@ Singleton {
     Timer { interval: s.misses ? 15000 : 60000; running: true; repeat: true; triggeredOnStart: true; onTriggered: s.look() }
     // a sign-in page answers with something else than an empty 204
     Process { id: ask; command: ["sh", "-c", "for u in http://cp.cloudflare.com/generate_204 http://connectivitycheck.gstatic.com/generate_204; do [ \"$(curl -s -m 6 -o /dev/null -w '%{http_code}' $u)\" = 204 ] && exit 0; done; exit 1"]; onExited: code => { s.asked = true; s.misses = code ? s.misses + 1 : 0; } }
-    function count(total) { store.today = P.used(store.today && store.today.day ? store.today : null, total, Qt.formatDate(new Date(), "yyyy-MM-dd")); }
+    function count(net) { const o = store.today && store.today.day ? store.today : null, n = P.traffic(net, o && o.cards, Conf.netOver); store.today = Object.assign(P.used(o && { day: o.day, sum: o.sum, last: 0 }, n.down + n.up, Qt.formatDate(new Date(), "yyyy-MM-dd")), { cards: n.cards }); }
     FileView { id: file; path: Quickshell.stateDir + "/used-today.json"; blockLoading: true; printErrors: false; JsonAdapter { id: store; property var today: ({}) } }
     Timer { interval: 30000; running: true; repeat: true; onTriggered: file.writeAdapter() }
     Component.onDestruction: file.writeAdapter()

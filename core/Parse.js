@@ -4,7 +4,8 @@ function cpuTimes(t) { var m = /^cpu\s+(.+)$/m.exec(t); if (!m) return null; var
 function cpuLoad(a, b) { if (!a || !b || b.all <= a.all) return null; return Math.max(0, Math.min(100, 100 * (1 - (b.idle - a.idle) / (b.all - a.all)))); }
 function memory(t) { function g(k) { var m = new RegExp("^" + k + ":\\s+(\\d+)", "m").exec(t); return m ? +m[1] / 1048576 : 0; } var all = g("MemTotal"), used = all - g("MemAvailable"); return { all: all, used: used, pct: all ? used / all * 100 : 0 }; }
 // bytes in and out over real network cards
-function traffic(t, only) { var i = 0, o = 0; t.split("\n").forEach(function (l) { var m = /^\s*([^:\s]+):\s*(.+)$/.exec(l); if (!m || (only ? m[1] !== only : !/^(wl|en|eth)/.test(m[1]))) return; var v = m[2].trim().split(/\s+/).map(Number); i += v[0]; o += v[8]; }); return { down: i, up: o }; }
+// bytes since `was` (the cards of an earlier look), card by card, so a card that comes or goes adds nothing. Real cards only: a VPN's bytes pass through them too. hostlink is one: IPv6 goes out over it. over: { card: the one under it }
+function traffic(t, was, over) { var now = {}, r = { down: 0, up: 0, cards: {} }, k; t.split("\n").forEach(function (l) { var m = /^\s*((?:wl|en|eth|ww|usb|bnep|hostlink)[^:.\s]*):\s*(.+)$/.exec(l); if (!m) return; var v = m[2].trim().split(/\s+/).map(Number); now[m[1]] = [v[0], v[8]]; }); for (k in was) r.cards[k] = was[k]; for (k in now) { if (over && now[over[k]]) continue; var n = now[k], o = was && was[k] || n; r.down += n[0] >= o[0] ? n[0] - o[0] : n[0]; r.up += n[1] >= o[1] ? n[1] - o[1] : n[1]; r.cards[k] = n; } return r; }
 function rate(b) { b = Math.max(0, b || 0); return b < 999.5e3 ? Math.round(b / 1e3) + "K" : b < 99.95e6 ? (b / 1e6).toFixed(1) + "M" : Math.round(b / 1e6) + "M"; }
 // seconds until the clean shutdown at `stop` %, from seconds until empty
 function untilStop(empty, pct, stop) { return pct > stop && empty > 0 ? Math.round(empty * (pct - stop) / pct) : 0; }
@@ -63,3 +64,8 @@ function hex(r, g, b) { return "#" + [r, g, b].map(function (v) { v = Math.max(0
 function hsl(r, g, b) { r /= 255; g /= 255; b /= 255; var a = Math.max(r, g, b), i = Math.min(r, g, b), l = (a + i) / 2, d = a - i, s = d ? d / (1 - Math.abs(2 * l - 1)) : 0, u = !d ? 0 : a === r ? ((g - b) / d + 6) % 6 : a === g ? (b - r) / d + 2 : (r - g) / d + 4; return Math.round(u * 60) % 360 + ", " + Math.round(s * 100) + "%, " + Math.round(l * 100) + "%"; }
 // bytes used today: the card's counter only ever grows, and starts again at 0 after a restart
 function used(o, total, day) { var r = o && o.day === day ? { day: day, sum: o.sum, last: o.last } : { day: day, sum: 0, last: o ? o.last : total }; r.sum += total >= r.last ? total - r.last : total; r.last = total; return r; }
+// colour of light at a temperature, as factors for red, green and blue (Tanner Helland's fit)
+function kelvin(k) { var t = Math.max(1000, Math.min(6600, k)) / 100, f = function (v) { return Math.max(0, Math.min(1, v / 255)); }; return [1, f(99.4708025861 * Math.log(t) - 161.1195681661), t <= 19 ? 0 : t >= 66 ? 1 : f(138.5177312231 * Math.log(t - 10) - 305.0447927307)]; }
+// load per core between two readings of /proc/stat
+function cores(t) { var o = []; t.split("\n").forEach(function (l) { var m = /^cpu\d+\s+(.*)$/.exec(l); if (!m) return; var v = m[1].split(/\s+/).map(Number), all = 0; v.slice(0, 8).forEach(function (n) { all += n; }); o.push([all, v[3] + v[4]]); }); return o; }
+function coreLoad(a, b) { return b.map(function (n, i) { var p = a && a[i]; return p && n[0] > p[0] ? Math.max(0, Math.min(100, 100 - (n[1] - p[1]) / (n[0] - p[0]) * 100)) : 0; }); }

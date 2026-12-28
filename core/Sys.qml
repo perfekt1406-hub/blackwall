@@ -16,7 +16,10 @@ Singleton {
     property real down: 0
     property real up: 0
     property bool hot: false            // on above 70, off below 64, so it does not flicker
-    property var hist: ({ cpu: [], gpu: [], mem: [], tmp: [], down: [] })
+    property var hist: ({ cpu: [], gpu: [], mem: [], tmp: [], down: [], up: [] })
+    property bool wide: false           // the CPU window is in view: look at every core
+    property var cores: []
+    property var lastCores: null
     property int bright: -1
     property int brightMax: 0
     signal brightSet()
@@ -29,6 +32,7 @@ Singleton {
     readonly property var bat: UPower.displayDevice
     readonly property bool hasBat: !!bat && bat.ready && bat.isLaptopBattery
     readonly property int batPct: hasBat ? Math.round(bat.percentage * 100) : -1
+    property real watts: 0              // what the battery gives; the host writes it, the battery in here is a stand-in
     readonly property bool plugged: !UPower.onBattery
     property var drops: []
     property int batLeft: 0             // seconds until the clean shutdown; 0 = not known yet
@@ -36,12 +40,13 @@ Singleton {
     function keep(k, v) { const a = hist[k]; a.push(v); if (a.length > 600) a.shift(); }
     function read(f) { if (!f.path) return ""; f.reload(); return f.text() || ""; }
     function sample() {
-        const c = P.cpuTimes(read(fStat)), l = P.cpuLoad(lastCpu, c); if (l !== null) { cpu = l; keep("cpu", l); } lastCpu = c;
+        const st = read(fStat); if (wide) { const n = P.cores(st); cores = P.coreLoad(lastCores, n); lastCores = n; } else lastCores = null;
+        const c = P.cpuTimes(st), l = P.cpuLoad(lastCpu, c); if (l !== null) { cpu = l; keep("cpu", l); } lastCpu = c;
         const m = P.memory(read(fMem)); memPct = m.pct; memUsed = m.used; keep("mem", m.pct);
-        const n = P.traffic(read(fNet), Conf.netCard), t = Date.now(); if (lastNet && t > lastAt) { down = Math.max(0, n.down - lastNet.down) * 1000 / (t - lastAt); up = Math.max(0, n.up - lastNet.up) * 1000 / (t - lastAt); keep("down", down); } lastNet = n; lastAt = t; if (n.down + n.up > 0) Web.count(n.down + n.up);
+        const d = read(fNet), n = P.traffic(d, lastNet, Conf.netOver), t = Date.now(); if (lastNet && t > lastAt) { down = n.down * 1000 / (t - lastAt); up = n.up * 1000 / (t - lastAt); keep("down", down); keep("up", up); } lastNet = n.cards; lastAt = t; if (d) Web.count(d);
         const g = parseInt(read(fGpu)); if (!isNaN(g)) { gpu = g; keep("gpu", g); }
         const h = parseInt(read(fTmp)); if (!isNaN(h)) { tmp = h / 1000; keep("tmp", tmp); hot = tmp > (hot ? 64 : 70); }
-        drain();
+        watts = plugged ? 0 : parseFloat(read(fWat)) || 0; drain();
         if (brightMax > 0 && Date.now() - held > 1500) { const v = parseInt(read(fBri)); if (!isNaN(v)) bright = Math.round(v / brightMax * 100); }
         tick();
     }
@@ -50,6 +55,7 @@ Singleton {
     FileView { id: fNet; path: "/proc/net/dev"; blockLoading: true; printErrors: false }
     FileView { id: fBri; blockLoading: true; printErrors: false }
     FileView { id: fGpu; blockLoading: true; printErrors: false }
+    FileView { id: fWat; path: "/run/battery-watts"; blockLoading: true; printErrors: false }
     FileView { id: fTmp; blockLoading: true; printErrors: false }
     Process {
         running: true
