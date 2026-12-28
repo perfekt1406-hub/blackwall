@@ -7,8 +7,8 @@ import "../core"
 
 Scope {
     id: s
-    readonly property var sets: ({ 4: ["cpu", "processes", "network", "disks"], 5: ["notes", "weather", "calendar", "music"] })
-    readonly property var side: ({ processes: ["cpu", "d"], network: ["processes", "r"], disks: ["network", "d"], weather: ["notes", "r"], calendar: ["weather", "d"], music: ["calendar", "r"] })
+    readonly property var sets: ({ 4: ["cpu", "processes", "network", "disks", "memory"], 5: ["notes", "weather", "calendar", "music"] })
+    readonly property var side: ({ processes: ["cpu", "d"], network: ["processes", "r"], disks: ["network", "d"], memory: ["cpu", "r"], weather: ["notes", "r"], calendar: ["weather", "d"], music: ["calendar", "r"] })
     // on the wrong side of its neighbour: turn the split
     function turn(n) { const g = side[n], w = by(n), a = g && by(g[0]); if (!w || !a) return; if (g[1] === "d" ? Math.abs(w.y - a.y) < 8 : Math.abs(w.x - a.x) < 8) { first(n); Hyprland.dispatch("hl.dsp.layout(\"togglesplit\")"); } }
     property var open: []
@@ -33,11 +33,11 @@ Scope {
     Timer { id: again; interval: 120; onTriggered: {
         if (s.ws === 4) s.first("cpu"); if (s.ws === 5) s.first("notes");
         const c = s.by("cpu"), p = s.by("processes"), d = s.by("disks"), w = s.by("weather"), m = s.by("music"), k = s.by("calendar");
-        if (s.ws === 4 && c && p) { s.grow("cpu", 0, (c.h + p.h) * .4 - c.h); if (d) later.restart(); } if (s.ws === 5 && w && k) { s.grow("weather", 0, (w.h + k.h) * .55 - w.h); if (m) s.grow("calendar", 320 - k.w, 0); }
+        if (s.ws === 4 && c && p) { const r = s.by("memory"); s.grow("cpu", r ? (c.w + r.w) * .62 - c.w : 0, (c.h + p.h) * .4 - c.h); if (d) later.restart(); } if (s.ws === 5 && w && k) { s.grow("weather", 0, (w.h + k.h) * .55 - w.h); if (m) s.grow("calendar", 320 - k.w, 0); }
     } }
     function first(n) { const w = by(n); if (w) Hyprland.dispatch(`hl.dsp.focus({ window = "address:${w.id}" })`); }
     Timer { id: later; interval: 250; onTriggered: { Wins.look(); disks.restart(); } }
-    Timer { id: disks; interval: 120; onTriggered: { const n = s.by("network"), d = s.by("disks"); if (n && d) s.grow("network", 0, d.h - 120); } }
+    Timer { id: disks; interval: 120; onTriggered: { const n = s.by("network"), d = s.by("disks"); if (n && d) s.grow("network", 0, d.h - 100); } }
     Variants {
         model: s.open
         DeskWin { required property string modelData; kind: modelData; onGone: s.open = s.open.filter(n => n !== modelData) }

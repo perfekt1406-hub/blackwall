@@ -13,6 +13,7 @@ Singleton {
     property real tmp: -1
     property real memPct: 0
     property real memUsed: 0
+    property var ram: ({})              // GB: all, used by programs, cache, free, swap and how much of it
     property real down: 0
     property real up: 0
     property bool hot: false            // on above 70, off below 64, so it does not flicker
@@ -42,7 +43,7 @@ Singleton {
     function sample() {
         const st = read(fStat); if (wide) { const n = P.cores(st); cores = P.coreLoad(lastCores, n); lastCores = n; } else lastCores = null;
         const c = P.cpuTimes(st), l = P.cpuLoad(lastCpu, c); if (l !== null) { cpu = l; keep("cpu", l); } lastCpu = c;
-        const m = P.memory(read(fMem)); memPct = m.pct; memUsed = m.used; keep("mem", m.pct);
+        const m = P.memory(read(fMem)); memPct = m.pct; memUsed = m.used; ram = P.ram(fMem.text() || ""); keep("mem", m.pct);
         const d = read(fNet), n = P.traffic(d, lastNet, Conf.netOver), t = Date.now(); if (lastNet && t > lastAt) { down = n.down * 1000 / (t - lastAt); up = n.up * 1000 / (t - lastAt); keep("down", down); keep("up", up); } lastNet = n.cards; lastAt = t; if (d) Web.count(d);
         const g = parseInt(read(fGpu)); if (!isNaN(g)) { gpu = g; keep("gpu", g); }
         const h = parseInt(read(fTmp)); if (!isNaN(h)) { tmp = h / 1000; keep("tmp", tmp); hot = tmp > (hot ? 64 : 70); }

@@ -15,16 +15,16 @@ FloatingWindow {
     signal gone()
     title: kind; color: "transparent"; implicitWidth: 640; implicitHeight: 400
     onClosed: gone()
-    readonly property bool seen: Wins.ws === (["cpu", "processes", "network", "disks"].includes(kind) ? 4 : 5)
+    readonly property bool seen: Wins.ws === (["cpu", "memory", "processes", "network", "disks"].includes(kind) ? 4 : 5)
     onSeenChanged: if (seen) { if (kind === "processes") Procs.look(); g.redraw(); }
     // ---- cpu, network: with every reading; processes: every 3 seconds; only while in view
     Binding { target: Sys; property: "wide"; value: win.seen; when: win.kind === "cpu" }
-    Connections { target: Sys; enabled: win.seen && (win.kind === "cpu" || win.kind === "network"); function onTick() { g.redraw(); } }
+    Connections { target: Sys; enabled: win.seen && ["cpu", "memory", "network"].includes(win.kind); function onTick() { g.redraw(); } }
     Connections { target: Procs; enabled: win.seen && win.kind === "processes"; function onLooked() { g.redraw(); } }
     Timer { interval: 3000; running: win.seen && win.kind === "processes"; repeat: true; triggeredOnStart: true; onTriggered: Procs.look() }
     // ---- disks
     property var disks: []
-    Process { id: df; command: ["sh", "-c", "df -B1 --output=target,size,used -x tmpfs -x devtmpfs -x efivarfs -x overlay -x squashfs | tail -n +2; awk '/SwapTotal/{t=$2} /SwapFree/{f=$2} END{if(t) printf \"swap %d %d\\n\", t*1024, (t-f)*1024}' /proc/meminfo"]; stdout: StdioCollector { onStreamFinished: { const L = [], had = {}; for (const l of text.split("\n")) { const m = /^(.+?)\s+(\d+)\s+(\d+)$/.exec(l.trim()); if (m && +m[2] > 1e9 && !had[m[2] + m[3]]) { had[m[2] + m[3]] = 1; L.push({ n: m[1], size: +m[2], used: +m[3] }); } } win.disks = L; g.redraw(); } } }
+    Process { id: df; command: ["sh", "-c", "df -B1 --output=target,size,used -x tmpfs -x devtmpfs -x efivarfs -x overlay -x squashfs | tail -n +2"]; stdout: StdioCollector { onStreamFinished: { const L = [], had = {}; for (const l of text.split("\n")) { const m = /^(.+?)\s+(\d+)\s+(\d+)$/.exec(l.trim()); if (m && +m[2] > 1e9 && !had[m[2] + m[3]]) { had[m[2] + m[3]] = 1; L.push({ n: m[1], size: +m[2], used: +m[3] }); } } win.disks = L; g.redraw(); } } }
     Timer { interval: 60000; running: win.seen && win.kind === "disks"; repeat: true; triggeredOnStart: true; onTriggered: df.running = true }
     // ---- notes, weather, calendar: the pop-ups' own code, drawn into this window
     QtObject { id: host; property var pop: win.kind === "notes" ? note : win.kind === "calendar" ? cal : null; property var at: ({}); function redraw() { g.redraw(); } function close() {} function show(w) {} }
@@ -44,6 +44,11 @@ FloatingWindow {
         cpu: b => {
             const C = K.C, cw = b.w > 66 ? 28 : 0; b.graph(0, 0, b.w - cw - (cw ? 2 : 0), b.h, Sys.hist.cpu); b.put(0, 0, K.padL(Math.round(Sys.cpu), 3) + "%", C.val, "", 1); if (Sys.tmp > 0) b.put(6, 0, Math.round(Sys.tmp) + "°", C.dim);
             if (cw) Sys.cores.slice(0, b.h).forEach((v, i) => { const x = b.w - cw + 1; b.put(x, i, K.padL(i, 2), C.dim); b.meter(x + 3, i, 18, v); b.put(x + 22, i, K.padL(Math.round(v), 3) + "%", C.val); });
+        },
+        memory: b => {
+            const C = K.C, r = Sys.ram, gh = Math.max(1, b.h - 6), g1 = v => v.toFixed(1) + "G"; if (!r.all) return; b.graph(0, 0, b.w, gh, Sys.hist.mem); b.put(0, 0, K.padL(Math.round(Sys.memPct), 3) + "%", C.val, "", 1); b.put(6, 0, `${g1(r.used)} of ${g1(r.all)}`, C.dim);
+            const L = [["programs", r.used, r.all], ["cache", r.cache, r.all], ["free", r.free, r.all]]; if (r.swap > 0) L.push(["swap", r.swapped, r.swap]); const mw = Math.max(6, b.w - 23);
+            L.forEach(([n, v, all], i) => { const y = b.h - 4 + i; b.put(0, y, n, i ? C.val : C.lab); b.meter(10, y, mw, v / all * 100); b.put(b.w - 5, y, K.padL(g1(v), 5), C.val); b.put(12 + mw, y, K.padL(Math.round(v / all * 100), 3) + "%", C.dim); });
         },
         processes: b => {
             const C = K.C, w = b.w, bat = Sys.watts >= 0.5, nw = w - (bat ? 25 : 16); b.fill(0, 0, w, 1, C.slab); b.put(1, 0, "name", C.lab, C.slab, 1); b.put(w - 15, 0, "cpu%", C.lab, C.slab, 1); b.put(w - 4, 0, "mem", C.lab, C.slab, 1); if (bat) b.put(w - 25, 0, "about W", C.lab, C.slab, 1);

@@ -69,3 +69,5 @@ function kelvin(k) { var t = Math.max(1000, Math.min(6600, k)) / 100, f = functi
 // load per core between two readings of /proc/stat
 function cores(t) { var o = []; t.split("\n").forEach(function (l) { var m = /^cpu\d+\s+(.*)$/.exec(l); if (!m) return; var v = m[1].split(/\s+/).map(Number), all = 0; v.slice(0, 8).forEach(function (n) { all += n; }); o.push([all, v[3] + v[4]]); }); return o; }
 function coreLoad(a, b) { return b.map(function (n, i) { var p = a && a[i]; return p && n[0] > p[0] ? Math.max(0, Math.min(100, 100 - (n[1] - p[1]) / (n[0] - p[0]) * 100)) : 0; }); }
+// /proc/meminfo in GB, split up for the memory window; programs + cache + free = all
+function ram(t) { function g(k) { var m = new RegExp("^" + k + ":\\s+(\\d+)", "m").exec(t); return m ? +m[1] / 1048576 : 0; } var all = g("MemTotal"), free = g("MemFree"), used = Math.max(0, all - g("MemAvailable")); return { all: all, used: used, cache: Math.max(0, all - used - free), free: free, swap: g("SwapTotal"), swapped: g("SwapTotal") - g("SwapFree") }; }

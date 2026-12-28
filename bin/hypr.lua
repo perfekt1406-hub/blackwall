@@ -19,8 +19,8 @@ hl.config({ general = { border_size = 0, gaps_in = { top = 30, right = 24, botto
 -- the glass (tui-frame) already blurs what is behind it: a see-through window on top must not blur it again
 hl.window_rule({ match = { class = ".*" }, no_blur = true })
 -- the shell's own windows on desktops 4 and 5: { desktop, beside which one, on which side }, as in the mockup
-local own = { cpu = { 4 }, processes = { 4, "cpu", "d" }, network = { 4, "processes", "r" }, disks = { 4, "network", "d" }, notes = { 5 }, weather = { 5, "notes", "r" }, calendar = { 5, "weather", "d" }, music = { 5, "calendar", "r" } }
-hl.window_rule({ match = { class = "org.quickshell", title = "^(cpu|processes|network|disks)$" }, workspace = "4 silent", no_initial_focus = true })
+local own = { cpu = { 4 }, processes = { 4, "cpu", "d" }, network = { 4, "processes", "r" }, disks = { 4, "network", "d" }, memory = { 4, "cpu", "r" }, notes = { 5 }, weather = { 5, "notes", "r" }, calendar = { 5, "weather", "d" }, music = { 5, "calendar", "r" } }
+hl.window_rule({ match = { class = "org.quickshell", title = "^(cpu|processes|network|disks|memory)$" }, workspace = "4 silent", no_initial_focus = true })
 hl.window_rule({ match = { class = "org.quickshell", title = "^(notes|weather|calendar|music)$" }, workspace = "5 silent", no_initial_focus = true })
 -- a new window always opens in the bottom right corner: just before it gets its place, the tile in that corner becomes the
 -- one that is split, and the new one takes its right or lower half. Floating windows (dialogs) are not touched.
