@@ -8,7 +8,10 @@ old() { pgrep -u "$(id -u)" -x qs | while read -r p; do tr '\0' ' ' < /proc/$p/c
 # kitty reads this file (last line of kitty.conf); SIGUSR1 makes open windows read it again. A restart empties the folder.
 TERMCONF=${XDG_RUNTIME_DIR:-/tmp}/tui-kitty.conf
 term() { if [ "$1" = on ]; then cp "$DIR/bin/kitty.conf" "$TERMCONF"; else rm -f "$TERMCONF"; fi; pkill -USR1 -u "$(id -u)" -x kitty; true; }
-start_old() { term off; hyprctl reload config-only >/dev/null; [ -n "$(old)" ] || hyprctl dispatch 'hl.dsp.exec_cmd("QT_SCALE_FACTOR=${QS_UI_SCALE:-1} QS_ICON_THEME=Papirus qs")' >/dev/null; }
+# Hyprland reads this file at the end of hyprland.lua, so a reload (a new wallpaper writes new colours) keeps the look
+HYPRCONF=${XDG_RUNTIME_DIR:-/tmp}/tui-hypr.lua
+look() { if [ "$1" = on ]; then echo "DIR = \"$DIR\"; dofile(DIR .. \"/bin/hypr.lua\")" > "$HYPRCONF"; hyprctl eval "dofile(\"$HYPRCONF\")"; else rm -f "$HYPRCONF"; hyprctl reload config-only; fi; }
+start_old() { term off; look off >/dev/null; [ -n "$(old)" ] || hyprctl dispatch 'hl.dsp.exec_cmd("QT_SCALE_FACTOR=${QS_UI_SCALE:-1} QS_ICON_THEME=Papirus qs")' >/dev/null; }
 case $1 in
   on)
     [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ] || { echo "Run this in a terminal on the desktop."; exit 1; }
@@ -20,12 +23,12 @@ case $1 in
   run)    # inside the unit
     first() { local w; w=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("wallpaper",""))' "$HOME/.local/state/43pr/state.json" 2>/dev/null); s=$HOME/.local/state/tui-desktop/settings.json; [ -e "$s" ] || [ -z "$w" ] || { mkdir -p "${s%/*}"; python3 -c 'import json,sys;json.dump({"wall":sys.argv[1]},open(sys.argv[2],"w"))' "$w" "$s"; }; }
     first; : > "$LOG"; for p in $(old); do kill $p; done; sleep .4
-    hyprctl eval "DIR=\"$DIR\"; dofile(DIR .. \"/bin/hypr.lua\")" >>"$LOG" 2>&1
+    look on >>"$LOG" 2>&1
     term on
     trap 'kill $Q 2>/dev/null; start_old; exit 0' TERM INT
     bad=0; while [ $bad -lt 3 ]; do s=$SECONDS; qs -p "$DIR" >>"$LOG" 2>&1 & Q=$!; wait $Q; [ $((SECONDS - s)) -lt 30 ] && bad=$((bad+1)) || bad=0; sleep 1; done
     start_old; sleep 4; notify-send -u critical "The terminal look kept crashing" "Your normal desktop is back. Log: $LOG" ;;
-  off) systemctl --user stop $UNIT 2>/dev/null; for _ in 1 2 3 4 5 6 7 8; do [ -n "$(old)" ] && break; sleep .5; done; [ -n "$(old)" ] || start_old; echo "Your normal desktop is back." ;;
+  off) systemctl --user stop $UNIT 2>/dev/null; [ -e "$HYPRCONF" ] && look off >/dev/null; for _ in 1 2 3 4 5 6 7 8; do [ -n "$(old)" ] && break; sleep .5; done; [ -n "$(old)" ] || start_old; echo "Your normal desktop is back." ;;
   status) systemctl --user -q is-active $UNIT && echo on || echo off ;;
   *) sed -n '2,5p' "$0" | sed 's/^# //' ;;
 esac

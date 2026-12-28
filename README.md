@@ -10,6 +10,10 @@ Changes are live only: a restart also brings the normal desktop back. For see-th
     dynamic_background_opacity yes
     include ${XDG_RUNTIME_DIR}/tui-kitty.conf
 
+And so that a config reload (every wallpaper change) keeps the look, at the end of `hyprland.lua`:
+
+    pcall(dofile, (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/tui-hypr.lua")
+
 - `engine/` the character grid, `core/` readings and storage, `bars/` the two lines, `pops/` pop-ups, `lock/` the lock screen, `bin/` the switch.
 - Settings, to-dos and pins: `~/.local/state/tui-desktop`. Notes: `~/Notes`, plain text, deleted ones in `~/Notes/.trash`.
 - `test/real.sh` runs everything in a private Hyprland with real kitty windows.
