@@ -1,3 +1,3 @@
 # a day without rain: the panel says so and names the next rain
 D=$(date -u +%F); jq --arg d "$D" '.utc_offset_seconds = 0 | .hourly.time = [range(0;72) as $i | (($d + "T00:00:00Z" | fromdate) + $i * 3600 | strftime("%Y-%m-%dT%H:00"))] | .hourly.precipitation_probability = [range(0;72) | if . == 40 then 45 else 0 end] | .hourly.temperature_2m = [range(0;72) | 24 + (. % 8)]' $SRC/test/weather.json > $T/dry.json && cp $T/dry.json $SRC/test/weather.json; q test type "" >/dev/null
-kill $QS; sleep .5; qs -p $SRC >>qs.log 2>&1 & QS=$!; sleep 4; q tui toggle weather >/dev/null; sleep 1; ok "says it is dry" 'has "no rain expected today" && has "next: tomorrow around 16:00, 45%"' txt; grim $T/dry.png
+kill $QS; sleep .5; qs -p $SRC >>qs.log 2>&1 & QS=$!; sleep 4; q tui toggle weather >/dev/null; sleep 1; ok "says it is dry" 'has "0% rain today, next: tomorrow around 16:00, 45%"' txt; grim $T/dry.png
