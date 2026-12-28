@@ -25,10 +25,10 @@ export HYPRLAND_INSTANCE_SIGNATURE=$(ls run/hypr 2>/dev/null | head -1); export 
 BACK=/home/user/.cache/tui-look/w/$(jq -r '.[0]' /home/user/.cache/tui-look/w/list.json) qs -p $SRC/test/back >/dev/null 2>&1 &
 kitty --class kitty sh -c 'ls -la /usr/share/hypr; sleep 60' >kitty.log 2>&1 & K=$!; sleep 3; grim before.png        # opened before the switch
 hyprctl eval "DIR=\"$SRC\"; dofile(DIR .. \"/bin/hypr.lua\")"
-sed -n "/^TERMCONF=/p;/^term()/p" $SRC/bin/tui-desktop > term.sh; (DIR=$SRC; pkill() { kill -USR1 $K; }; . ./term.sh; term on)
+sed -n "/^TERMCONF=/p;/^term()/p" $SRC/bin/blackwall > term.sh; (DIR=$SRC; pkill() { kill -USR1 $K; }; . ./term.sh; term on)
 qs -p $SRC >qs.log 2>&1 & Q=$!; sleep 4; . $SRC/test/lib.sh $SRC
 grim one.png; kitty sh -c 'cat /etc/os-release; sleep 60' >>kitty.log 2>&1 & sleep 2; kitty sh -c 'uname -a; sleep 60' >>kitty.log 2>&1 & sleep 2.5; grim three.png
 hyprctl clients -j | jq -r '.[] | "\(.class) \(.at) \(.size)"'; hyprctl monitors -j | jq -r '.[] | "\(.width)x\(.height) reserved \(.reserved)"'
 q tui toggle side >/dev/null; sleep 1.5; grim side.png; q tui toggle side >/dev/null; q tui toggle settings >/dev/null; sleep 1.2; grim settings.png
-q tui close >/dev/null; kill $Q; sleep .5; mkdir -p $T/state/tui-desktop; echo "{\"theme\":\"red\"}" > $T/state/tui-desktop/settings.json; env -u TUI_TEST qs -p $SRC >qs2.log 2>&1 & Q=$!; sleep 4; grim red.png; magick red.png -crop 1920x40+0+1160 +repage -negate -resize 200% t.png; tesseract t.png - 2>/dev/null | grep -q " sh " && echo "title right after the start: ok" || echo "FAIL no title right after the start"; grep -E "^(fore|back|curs)" run/tui-kitty.conf
+q tui close >/dev/null; kill $Q; sleep .5; mkdir -p $T/state/blackwall; echo "{\"theme\":\"red\"}" > $T/state/blackwall/settings.json; env -u TUI_TEST qs -p $SRC >qs2.log 2>&1 & Q=$!; sleep 4; grim red.png; magick red.png -crop 1920x40+0+1160 +repage -negate -resize 200% t.png; tesseract t.png - 2>/dev/null | grep -q " sh " && echo "title right after the start: ok" || echo "FAIL no title right after the start"; grep -E "^(fore|back|curs)" run/blackwall-kitty.conf
 kill $Q; hyprctl configerrors | head; grep -aE 'WARN|ERROR|rror:' qs.log | grep -v 'built against Qt' | sort | uniq -c | head; cat kitty.log | head -5; kill $HP

@@ -1,5 +1,5 @@
 //@ pragma UseQApplication
-//@ pragma StateDir $BASE/tui-desktop
+//@ pragma StateDir $BASE/blackwall
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
@@ -16,8 +16,8 @@ ShellRoot {
     readonly property var here: { const m = Hyprland.focusedMonitor; return Quickshell.screens.find(s => m && s.name === m.name) || Quickshell.screens[0]; }
     property var bottom: null
     property var frames: null
-    // kitty takes the theme's colours too (the file is there only while bin/tui-desktop has the look on)
-    function dye() { Do.run(["sh", "-c", "f=$XDG_RUNTIME_DIR/tui-kitty.conf; [ -e \"$f\" ] || exit 0; sed -i \"s/^foreground .*/foreground $1/; s/^background #.*/background $2/; s/^cursor #.*/cursor $3/\" \"$f\"; pkill -USR1 -u \"$(id -u)\" -x kitty", "sh", K.tone("#d2d2d2", Conf.theme), K.pane(Conf.theme), K.tone("#ffffff", Conf.theme)]); }
+    // kitty takes the theme's colours too (the file is there only while bin/blackwall has the look on)
+    function dye() { Do.run(["sh", "-c", "f=$XDG_RUNTIME_DIR/blackwall-kitty.conf; [ -e \"$f\" ] || exit 0; sed -i \"s/^foreground .*/foreground $1/; s/^background #.*/background $2/; s/^cursor #.*/cursor $3/\" \"$f\"; pkill -USR1 -u \"$(id -u)\" -x kitty", "sh", K.tone("#d2d2d2", Conf.theme), K.pane(Conf.theme), K.tone("#ffffff", Conf.theme)]); }
     Connections { target: Conf; function onThemeChanged() { root.dye(); } }
     Component.onCompleted: if (Conf.theme !== "mono") dye()
     Variants {

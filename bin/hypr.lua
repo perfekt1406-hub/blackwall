@@ -1,4 +1,4 @@
--- Live changes for the running session only: hyprctl reload takes all of them back. DIR is set by bin/tui-desktop.
+-- Live changes for the running session only: hyprctl reload takes all of them back. DIR is set by bin/blackwall.
 local ipc = "qs -p " .. DIR .. " ipc call tui "
 local k = { launcher = "D", sidepanel = "S", lock = "Tab", power = "GRAVE", settings = "I", wallpapers = "W", colorpicker = "SHIFT + C", theme = "period", todo = "C", clipboard = "V", record = "R", shot = "Delete", shot_area = "SHIFT + Delete", ocr = "SHIFT + F12" }
 -- the user's own choices from Settings > Keybinds
@@ -7,7 +7,7 @@ local fh = io.open(f, "r")
 if fh then fh:close(); local env = setmetatable({}, { __index = _G }); local chunk = loadfile(f, "t", env); if chunk then pcall(chunk) end; for n in pairs(k) do if type(env["kb_" .. n]) == "string" then k[n] = env["kb_" .. n] end end end
 local names = { ["."] = "period", [","] = "comma", ["/"] = "slash", ["`"] = "grave" }
 local done = 0
-local function set(key, cmd, opts) key = names[key] or key; pcall(hl.unbind, key); local ok, err = pcall(hl.bind, key, hl.dsp.exec_cmd(ipc .. cmd), opts); if ok then done = done + 1 else print("tui-desktop: " .. key .. ": " .. tostring(err)) end end
+local function set(key, cmd, opts) key = names[key] or key; pcall(hl.unbind, key); local ok, err = pcall(hl.bind, key, hl.dsp.exec_cmd(ipc .. cmd), opts); if ok then done = done + 1 else print("blackwall: " .. key .. ": " .. tostring(err)) end end
 local function super(key, cmd) set("SUPER + " .. (names[key] or key), cmd) end
 super(k.launcher, "toggle run"); super(k.sidepanel, "toggle side"); super("SHIFT + N", "toggle notices"); super(k.lock, "lock"); super(k.power, "toggle power"); super(k.settings, "toggle settings"); super(k.wallpapers, "toggle walls"); super(k.colorpicker, "color"); super(k.theme, "nextTheme"); super(k.todo, "toggle calendar"); super(k.clipboard, "toggle clipboard"); super(k.record, "record"); super("N", "toggle note"); super("SHIFT + B", "toggle bluetooth")
 set(k.shot, "screen"); set(k.shot_area, "shot"); set(k.ocr, "shot")
@@ -57,7 +57,7 @@ tui_events = {
             local f = ws.has_fullscreen and ws.fullscreen_window; if f then hl.dispatch(hl.dsp.window.fullscreen_state({ internal = 0, client = 0, window = sel(f) })) end
             local c = corner(ws.id); if c and c.address ~= now.address then quietly(function() hl.dispatch(hl.dsp.focus({ window = sel(c) })) end) end
         end)
-        if not ok then print("tui-desktop corner: " .. tostring(err)) end
+        if not ok then print("blackwall corner: " .. tostring(err)) end
     end),
     hl.on("window.open", function(w)
         local ok, err = pcall(function()
@@ -66,9 +66,9 @@ tui_events = {
             local old = hl.get_window("address:" .. p.address); if not old or not old.mapped then return end
             quietly(function() hl.dispatch(hl.dsp.focus({ window = "address:" .. p.address })); if p.full > 0 then hl.dispatch(hl.dsp.window.fullscreen_state({ internal = p.full, client = p.full, window = "address:" .. p.address })) end end)
         end)
-        if not ok then print("tui-desktop focus: " .. tostring(err)) end
+        if not ok then print("blackwall focus: " .. tostring(err)) end
     end)
 }
 -- night light, pointer, keyboard, see-through apps: written by the settings
-pcall(dofile, (os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/tui-desktop/live.lua")
+pcall(dofile, (os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/blackwall/live.lua")
 if tui_clear then pcall(tui_clear) end

@@ -1,15 +1,15 @@
 #!/bin/bash
-# tui-desktop on      switch this session to the terminal look
-# tui-desktop off     back to the normal desktop
-# tui-desktop status
+# blackwall on      switch this session to the terminal look
+# blackwall off     back to the normal desktop
+# blackwall status
 # Changes are live only; logging out or restarting also brings the normal desktop back.
-DIR=$(dirname "$(dirname "$(readlink -f "$0")")"); UNIT=tui-desktop.service; LOG=${XDG_RUNTIME_DIR:-/tmp}/tui-desktop.log
+DIR=$(dirname "$(dirname "$(readlink -f "$0")")"); UNIT=blackwall.service; LOG=${XDG_RUNTIME_DIR:-/tmp}/blackwall.log
 old() { pgrep -u "$(id -u)" -x qs | while read -r p; do tr '\0' ' ' < /proc/$p/cmdline | grep -q -- "-p " || echo $p; done; }      # the normal shell runs without -p
 # kitty reads this file (last line of kitty.conf); SIGUSR1 makes open windows read it again. A restart empties the folder.
-TERMCONF=${XDG_RUNTIME_DIR:-/tmp}/tui-kitty.conf
+TERMCONF=${XDG_RUNTIME_DIR:-/tmp}/blackwall-kitty.conf
 term() { if [ "$1" = on ]; then cp "$DIR/bin/kitty.conf" "$TERMCONF"; else rm -f "$TERMCONF"; fi; pkill -USR1 -u "$(id -u)" -x kitty; true; }
 # Hyprland reads this file at the end of hyprland.lua, so a reload (a new wallpaper writes new colours) keeps the look
-HYPRCONF=${XDG_RUNTIME_DIR:-/tmp}/tui-hypr.lua
+HYPRCONF=${XDG_RUNTIME_DIR:-/tmp}/blackwall-hypr.lua
 look() { if [ "$1" = on ]; then echo "DIR = \"$DIR\"; dofile(DIR .. \"/bin/hypr.lua\")" > "$HYPRCONF"; hyprctl eval "dofile(\"$HYPRCONF\")"; else rm -f "$HYPRCONF"; hyprctl reload config-only; fi; }
 start_old() { term off; look off >/dev/null; [ -n "$(old)" ] || hyprctl dispatch 'hl.dsp.exec_cmd("QT_SCALE_FACTOR=${QS_UI_SCALE:-1} QS_ICON_THEME=Papirus qs")' >/dev/null; }
 case $1 in
@@ -18,11 +18,11 @@ case $1 in
     systemctl --user -q is-active $UNIT && { echo "Already on."; exit 0; }
     qs list --all >/dev/null 2>&1 || true
     more=(); for v in XDG_SESSION_TYPE XDG_SESSION_ID XDG_SEAT XDG_VTNR XDG_BACKEND QT_QPA_PLATFORM XCURSOR_SIZE XCURSOR_THEME BROWSER; do [ -n "${!v}" ] && more+=(-E "$v=${!v}"); done
-    systemd-run --user --quiet --collect --unit=$UNIT -p KillMode=mixed -p TimeoutStopSec=5 -E WAYLAND_DISPLAY="$WAYLAND_DISPLAY" -E HYPRLAND_INSTANCE_SIGNATURE="$HYPRLAND_INSTANCE_SIGNATURE" -E XDG_CURRENT_DESKTOP="$XDG_CURRENT_DESKTOP" -E PATH="$PATH" -E QS_ICON_THEME=Papirus "${more[@]}" "$DIR/bin/tui-desktop" run || { echo "Could not start."; exit 1; }
-    for _ in $(seq 40); do sleep .25; qs -p "$DIR" ipc show >/dev/null 2>&1 && { echo "On. Back with: tui-desktop off"; exit 0; }; done
+    systemd-run --user --quiet --collect --unit=$UNIT -p KillMode=mixed -p TimeoutStopSec=5 -E WAYLAND_DISPLAY="$WAYLAND_DISPLAY" -E HYPRLAND_INSTANCE_SIGNATURE="$HYPRLAND_INSTANCE_SIGNATURE" -E XDG_CURRENT_DESKTOP="$XDG_CURRENT_DESKTOP" -E PATH="$PATH" -E QS_ICON_THEME=Papirus "${more[@]}" "$DIR/bin/blackwall" run || { echo "Could not start."; exit 1; }
+    for _ in $(seq 40); do sleep .25; qs -p "$DIR" ipc show >/dev/null 2>&1 && { echo "On. Back with: blackwall off"; exit 0; }; done
     echo "It did not come up, going back. Why: $LOG"; "$0" off; exit 1 ;;
   run)    # inside the unit
-    first() { local w; w=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("wallpaper",""))' "$HOME/.local/state/43pr/state.json" 2>/dev/null); s=$HOME/.local/state/tui-desktop/settings.json; [ -e "$s" ] || [ -z "$w" ] || { mkdir -p "${s%/*}"; python3 -c 'import json,sys;json.dump({"wall":sys.argv[1]},open(sys.argv[2],"w"))' "$w" "$s"; }; }
+    first() { local w; w=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("wallpaper",""))' "$HOME/.local/state/43pr/state.json" 2>/dev/null); s=$HOME/.local/state/blackwall/settings.json; [ -e "$s" ] || [ -z "$w" ] || { mkdir -p "${s%/*}"; python3 -c 'import json,sys;json.dump({"wall":sys.argv[1]},open(sys.argv[2],"w"))' "$w" "$s"; }; }
     first; : > "$LOG"; for p in $(old); do kill $p; done; sleep .4
     look on >>"$LOG" 2>&1
     term on
