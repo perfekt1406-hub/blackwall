@@ -20,7 +20,7 @@ Item {
     function move(k, n) { if (n < 1) return false; if (k === "j" || k === "Down") sel = (sel + 1) % n; else if (k === "k" || k === "Up") sel = (sel + n - 1) % n; else return false; asked = ""; return true; }
     // ---- a plain menu over the bottom line. Row: { n: name, v: text, true/false or number, do: Enter, set: slider, dim }
     function menu(b, what, title, rows, hints, width) {
-        const w = Math.min(b.w - 2, width || 50), h = rows.length + 4, x = Math.max(1, Math.min(b.w - w - 1, (host.at[what] ?? b.w) - 2)), y = Math.max(1, b.h - 1 - h - 1); sel = Math.max(0, Math.min(sel, rows.length - 1)); b.pop(x, y, w, h, title);
+        const w = Math.min(b.w - 2, width || 50), h = rows.length + 4, x = Math.max(1, Math.min(b.w - w - 1, (host.at[what] ?? b.w) - 2)), y = Math.max(1, b.h - 3 - h); sel = Math.max(0, Math.min(sel, rows.length - 1)); b.pop(x, y, w, h, title);
         rows.forEach((r, i) => {
             const yy = y + 1 + i, on = i === sel, bg = on ? c.hover : ""; if (on) b.fill(x + 1, yy, w - 2, 1, bg);
             const v = r.v, vl = v === undefined ? 0 : r.set ? 29 : typeof v === "boolean" ? 5 : K.clean(v).length;

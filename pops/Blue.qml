@@ -15,6 +15,6 @@ Pop {
         for (const d of devs) L.push({ n: d.name, v: word(d), do: () => pick(d) });
         L.push({ n: ad.discovering ? "looking for devices" : "look for devices", v: ad.discovering ? "enter stops" : "", do: () => Do.act("bt scan", () => ad.discovering = !ad.discovering) }); return L;
     }
-    function draw(b) { menu(b, "bluetooth", "bluetooth", rows(), [["enter", "connect or not"], ["tab", "next menu"]], 54); }
+    function draw(b) { menu(b, "bluetooth", "bluetooth", rows(), [["enter", "connect or not"], ["tab", "next menu"]]); }
     function key(k) { return menuKey(k, rows()); }
 }

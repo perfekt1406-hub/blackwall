@@ -2,10 +2,13 @@
 # tui-desktop on      switch this session to the terminal look
 # tui-desktop off     back to the normal desktop
 # tui-desktop status
-# Nothing in ~/.config is changed; logging out or restarting also brings the normal desktop back.
+# Changes are live only; logging out or restarting also brings the normal desktop back.
 DIR=$(dirname "$(dirname "$(readlink -f "$0")")"); UNIT=tui-desktop.service; LOG=${XDG_RUNTIME_DIR:-/tmp}/tui-desktop.log
 old() { pgrep -u "$(id -u)" -x qs | while read -r p; do tr '\0' ' ' < /proc/$p/cmdline | grep -q -- "-p " || echo $p; done; }      # the normal shell runs without -p
-start_old() { hyprctl reload config-only >/dev/null; [ -n "$(old)" ] || hyprctl dispatch 'hl.dsp.exec_cmd("QT_SCALE_FACTOR=${QS_UI_SCALE:-1} QS_ICON_THEME=Papirus qs")' >/dev/null; }
+# kitty reads this file (last line of kitty.conf); SIGUSR1 makes open windows read it again. A restart empties the folder.
+TERMCONF=${XDG_RUNTIME_DIR:-/tmp}/tui-kitty.conf
+term() { if [ "$1" = on ]; then cp "$DIR/bin/kitty.conf" "$TERMCONF"; else rm -f "$TERMCONF"; fi; pkill -USR1 -u "$(id -u)" -x kitty; true; }
+start_old() { term off; hyprctl reload config-only >/dev/null; [ -n "$(old)" ] || hyprctl dispatch 'hl.dsp.exec_cmd("QT_SCALE_FACTOR=${QS_UI_SCALE:-1} QS_ICON_THEME=Papirus qs")' >/dev/null; }
 case $1 in
   on)
     [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ] || { echo "Run this in a terminal on the desktop."; exit 1; }
@@ -18,6 +21,7 @@ case $1 in
     first() { local w; w=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("wallpaper",""))' "$HOME/.local/state/43pr/state.json" 2>/dev/null); s=$HOME/.local/state/tui-desktop/settings.json; [ -e "$s" ] || [ -z "$w" ] || { mkdir -p "${s%/*}"; python3 -c 'import json,sys;json.dump({"wall":sys.argv[1]},open(sys.argv[2],"w"))' "$w" "$s"; }; }
     first; : > "$LOG"; for p in $(old); do kill $p; done; sleep .4
     hyprctl eval "DIR=\"$DIR\"; dofile(DIR .. \"/bin/hypr.lua\")" >>"$LOG" 2>&1
+    term on
     trap 'kill $Q 2>/dev/null; start_old; exit 0' TERM INT
     bad=0; while [ $bad -lt 3 ]; do s=$SECONDS; qs -p "$DIR" >>"$LOG" 2>&1 & Q=$!; wait $Q; [ $((SECONDS - s)) -lt 30 ] && bad=$((bad+1)) || bad=0; sleep 1; done
     start_old; sleep 4; notify-send -u critical "The terminal look kept crashing" "Your normal desktop is back. Log: $LOG" ;;

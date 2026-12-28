@@ -1,5 +1,6 @@
 // Shows a Cells.Buf. Set `paint` to a function that draws into the buffer it is given; call redraw() when data changes.
 import QtQuick
+import QtQuick.Effects
 import "Cells.js" as Cells
 
 Item {
@@ -11,6 +12,7 @@ Item {
     property string theme: "mono"
     property var paint: null
     property var buf: null
+    property bool glow: false
     property bool queued: false
     property bool through: false        // presses that hit nothing go to what lies below
     // many changes in one go give one drawing
@@ -25,6 +27,7 @@ Item {
     onThemeChanged: redraw()
     onVisibleChanged: redraw()
     Component.onCompleted: redraw()
+    Item { id: sheet; anchors.fill: parent; layer.enabled: g.glow; layer.effect: MultiEffect { shadowEnabled: true; shadowBlur: 0.45; blurMax: 16; shadowOpacity: 0.55; shadowColor: Cells.tone("#ffffff", g.theme); shadowHorizontalOffset: 0; shadowVerticalOffset: 0; autoPaddingEnabled: false }
     Repeater {
         id: rep
         model: g.rows
@@ -39,6 +42,7 @@ Item {
             Repeater { model: line.bgs; Rectangle { required property var modelData; x: modelData.x * g.cw; width: modelData.w * g.cw; height: g.ch; color: modelData.c } }
             Text { textFormat: Text.StyledText; text: line.html; color: "#ffffff"; font.family: "Iosevka Nerd Font Mono"; font.pixelSize: 16; height: g.ch; verticalAlignment: Text.AlignVCenter; renderType: Text.NativeRendering }
         }
+    }
     }
     MouseArea {
         anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton

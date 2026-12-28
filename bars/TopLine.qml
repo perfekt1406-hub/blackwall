@@ -14,11 +14,11 @@ PanelWindow {
     implicitHeight: 20; exclusiveZone: 20; color: "transparent"
     WlrLayershell.namespace: "tui-bar"
     readonly property var player: { const L = Mpris.players.values; return L.find(p => p.isPlaying) || null; }
-    Rectangle { anchors.fill: parent; color: K.pane(Conf.theme); opacity: Conf.dark }
+    Glass { anchors.fill: parent }
     SystemClock { id: clk; precision: SystemClock.Seconds; onDateChanged: grid.redraw() }
     Connections { target: Sys; function onTick() { grid.redraw(); } }
     Grid {
-        id: grid; anchors.fill: parent; theme: Conf.theme
+        id: grid; anchors.fill: parent; theme: Conf.theme; glow: Conf.fx
         paint: b => {
             const C = K.C, W = b.w, wideEnough = W > 170; let x = 0;
             const q = (n, v, k, what) => {

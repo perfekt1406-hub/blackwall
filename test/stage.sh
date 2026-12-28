@@ -11,7 +11,7 @@ echo "output HEADLESS-1 resolution ${SIZE:-1920x1200} bg ${BG:-#3a4048} solid_co
 WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman sway -c sway.conf >sway.log 2>&1 & sleep 2
 export WAYLAND_DISPLAY=$(cd run; ls -d wayland-? | head -1)
 ln -sfn /run/user/$(id -u)/systemd run/systemd
-mkdir -p pam; printf "#!/bin/sh\nread -r p; [ \"\$p\" = \"Right!ä\" ]\n" > pam/check; chmod 755 pam/check; echo "auth required pam_exec.so quiet expose_authtok $T/pam/check" > pam/hyprlock; export TUI_PAM=$T/pam TUI_WEATHER=$1/test/weather.json TUI_BUSY_MS=6000
+mkdir -p pam; printf "#!/bin/sh\nread -r p; [ \"\$p\" = \"Right!ä\" ]\n" > pam/check; chmod 755 pam/check; echo "auth required pam_exec.so quiet expose_authtok $T/pam/check" > pam/hyprlock; export TUI_PAM=$T/pam TUI_WEATHER=$1/test/weather.json TUI_BUSY_MS=6000 TUI_WINS=$T/wins.json; cp $1/test/wins.json wins.json
 qs -p "$1" >qs.log 2>&1 & QS=$!; sleep 4
 kill -0 $QS 2>/dev/null && qs -p "$1" ipc show >/dev/null 2>&1 || { echo "THE SHELL DID NOT START"; grep -a ERROR qs.log; exit 1; }
 . "${2%/*}/lib.sh" "$1"; . "$2"; sum

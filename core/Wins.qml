@@ -1,0 +1,31 @@
+pragma Singleton
+// The windows on the shown desktop, with their places. Hyprland tells about most changes; sizes are looked up.
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Io
+
+Singleton {
+    id: s
+    readonly property string sample: Quickshell.env("TUI_WINS") || ""        // tests: a file instead of Hyprland
+    property var fake: ({ ws: 1, active: "", windows: [] })
+    readonly property int ws: sample ? fake.ws : Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
+    readonly property var all: sample ? fake.windows : Hyprland.toplevels.values.map(t => t.lastIpcObject).filter(o => o && o.at && o.mapped !== false && !o.hidden).map(o => ({ id: o.address, x: o.at[0], y: o.at[1], w: o.size[0], h: o.size[1], ws: o.workspace ? o.workspace.id : 0, name: o["class"] || o.initialClass || "", title: o.title || "", last: o.focusHistoryID, float: !!o.floating, full: Number(o.fullscreen) > 0 }))
+    // right after the start Quickshell does not know the focused window yet; Hyprland's own order does
+    readonly property string active: { if (sample) return fake.active; const t = Hyprland.activeToplevel; if (t) return "0x" + String(t.address).replace(/^0x/, ""); const w = here.find(x => x.last === 0); return w ? w.id : ""; }
+    readonly property string title: { const w = here.find(x => x.id === active); return w ? w.title : ""; }
+    readonly property var here: all.filter(w => w.ws === ws)
+    readonly property bool empty: here.length === 0
+    readonly property string key: JSON.stringify([ws, active, here])
+    // "org.kde.okular" -> "okular"
+    function short(n) { const p = String(n).split(".").filter(Boolean); return (p.length > 2 ? p[p.length - 1] : String(n)).toLowerCase(); }
+    function nameOf(id) { const w = all.find(x => x.ws === id); return w ? short(w.name) : "empty"; }
+    function look() { if (!sample) Hyprland.refreshToplevels(); }
+    property real moved: 0
+    onKeyChanged: moved = Date.now()
+    Connections { target: Hyprland; enabled: !s.sample; function onRawEvent(e) { if (/window|workspace|fullscreen|float|group|monitor/.test(e.name)) { s.moved = Date.now(); soon.restart(); } } }
+    Timer { id: soon; interval: 20; onTriggered: s.look() }
+    // dragging an edge sends no event: look often while things move, rarely when they do not
+    Timer { interval: Date.now() - s.moved < 1500 ? 50 : 400; running: !s.sample && !s.empty; repeat: true; onTriggered: { interval = Date.now() - s.moved < 1500 ? 50 : 400; s.look(); } }
+    FileView { path: s.sample; watchChanges: true; blockLoading: true; printErrors: false; onFileChanged: reload(); onLoaded: { try { s.fake = JSON.parse(text()); } catch (e) {} } }
+}

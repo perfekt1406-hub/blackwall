@@ -7,28 +7,34 @@ import Quickshell.Io
 import "bars"
 import "pops"
 import "core"
+import "engine/Cells.js" as K
 import "lock"
 
 ShellRoot {
     id: root
     readonly property var here: { const m = Hyprland.focusedMonitor; return Quickshell.screens.find(s => m && s.name === m.name) || Quickshell.screens[0]; }
     property var bottom: null
+    // kitty takes the theme's colours too (the file is there only while bin/tui-desktop has the look on)
+    function dye() { Do.run(["sh", "-c", "f=$XDG_RUNTIME_DIR/tui-kitty.conf; [ -e \"$f\" ] || exit 0; sed -i \"s/^foreground .*/foreground $1/; s/^background #.*/background $2/; s/^cursor #.*/cursor $3/\" \"$f\"; pkill -USR1 -u \"$(id -u)\" -x kitty", "sh", K.tone("#d2d2d2", Conf.theme), K.pane(Conf.theme), K.tone("#ffffff", Conf.theme)]); }
+    Connections { target: Conf; function onThemeChanged() { root.dye(); } }
+    Component.onCompleted: if (Conf.theme !== "mono") dye()
     Variants {
         model: Quickshell.screens
         Scope {
             id: sc
             required property var modelData
-            TopLine { screen: sc.modelData; onOpen: w => root.toggle(w) }
-            BottomLine { id: bl; screen: sc.modelData; opened: layer.mode; onOpen: w => root.toggle(w); Component.onCompleted: root.bottom = bl }
+            Frames { screen: sc.modelData } TopLine { screen: sc.modelData; onOpen: w => root.toggle(w) }
+            BottomLine { id: bl; screen: sc.modelData; opened: layer.mode; typed: layer.typed; onOpen: w => root.toggle(w); Component.onCompleted: root.bottom = bl }
         }
     }
-    function toggle(w) { if (lock.locked) return false; if (root.bottom) layer.at = root.bottom.at; if (layer.mode === "") layer.screen = root.here; return layer.toggle(w); }
+    function toggle(w) { if (w === "theme") { const T = ["mono", "red", "blue", "purple"]; Conf.theme = T[(Math.max(0, T.indexOf(Conf.theme)) + 1) % 4]; return true; } if (w === "side") { side.shown = !side.shown; return true; } if (lock.locked) return false; if (root.bottom) layer.at = root.bottom.at; if (layer.mode === "") layer.screen = root.here; return layer.toggle(w); }
     Layer { id: layer; onWantLock: lock.start(); onWantShot: how => root.shoot(how) }
     Shot { id: shot }
     function shoot(how) { if (lock.locked) return; layer.close(); osd.shown = false; shot.screen = root.here; shot.start(how); }
     Lock { id: lock }
     Connections { target: lock; function onLockedChanged() { if (lock.locked) layer.close(); } }
-    Toasts { id: toasts; screen: root.here }
+    Side { id: side; screen: root.here; onOpen: w => root.toggle(w) }
+    Toasts { id: toasts; screen: root.here; aside: side.shown ? 48 * 8 : 0 }
     Osd { id: osd; screen: root.here; hush: layer.mode === "sound" || layer.mode === "battery" }
     Timer { id: shotSaid; interval: 700; onTriggered: Do.say("Saved to Pictures/Screenshots, and copied") }
     IpcHandler {
@@ -63,6 +69,7 @@ ShellRoot {
         function lockKey(k: string): void { lock.press(k); }
         function shotKey(k: string): void { shot.press(k); }
         function shotNow(): string { return `${shot.mode} ${shot.visible} ${shot.geo} ${shot.now.join(",")} ${shot.pick.x},${shot.pick.y}`; }
+        function sideText(): string { return side.shown ? side.text() : ""; }
         function due(): void { Plans.check(); }
         function log(): string { const t = Do.log.join("\n"); Do.log = []; return t; }
     } }

@@ -13,7 +13,7 @@ Pop {
     property var facts: []
     property int packs: -1
     readonly property var pages: ["look", "sound", "screen", "network", "bluetooth", "keys", "storage", "updates", "system"]
-    watch: [Conf.theme, Conf.dark, Conf.city, Conf.limit, Conf.wall, Sys.bright, Snd.vol, Snd.mute, Snd.mic, Web.dead, Math.round(Web.usedToday / 1e6), disks.length, facts.length, packs, wifi.watch, blue.watch, sound.watch].join("|")
+    watch: [Conf.fx, Conf.theme, Conf.dark, Conf.city, Conf.limit, Conf.wall, Sys.bright, Snd.vol, Snd.mute, Snd.mic, Web.dead, Math.round(Web.usedToday / 1e6), disks.length, facts.length, packs, wifi.watch, blue.watch, sound.watch].join("|")
     Wifi { id: wifi; host: p.host } Blue { id: blue; host: p.host } Sound { id: sound; host: p.host }
     function open() { typing = false; df.running = true; info.running = true; up.running = true; }
     function closed() { typing = false; typed = ""; }
@@ -23,7 +23,7 @@ Pop {
     readonly property var themes: ["mono", "red", "blue", "purple"]
     function rows() {
         const n = pages[page], info2 = (a, v) => ({ n: a, v: v });
-        if (n === "look") return [{ n: "theme", pick: Conf.theme, turn: d => Conf.theme = themes[(Math.max(0, themes.indexOf(Conf.theme)) + d + 4) % 4] }, { n: "glass darkness", v: Math.round(Conf.dark * 100), set: v => Conf.dark = Math.max(0.4, v / 100) }, { n: "wallpaper", v: Conf.wall ? Conf.wall.split("/").pop() : "choose", do: () => host.show("walls") }, { n: "city for the weather", v: Conf.city || "found by itself", do: () => { typing = true; typed = Conf.city; } }];
+        if (n === "look") return [{ n: "theme", pick: Conf.theme, turn: d => Conf.theme = themes[(Math.max(0, themes.indexOf(Conf.theme)) + d + 4) % 4] }, { n: "glass darkness", v: Math.round(Conf.dark * 100), set: v => Conf.dark = Math.max(0.4, v / 100) }, { n: "glow and scanlines", v: Conf.fx, do: () => Conf.fx = !Conf.fx }, { n: "wallpaper", v: Conf.wall ? Conf.wall.split("/").pop() : "choose", do: () => host.show("walls") }, { n: "city for the weather", v: Conf.city || "found by itself", do: () => { typing = true; typed = Conf.city; } }];
         if (n === "sound") return sound.rows(); if (n === "bluetooth") return blue.rows();
         if (n === "screen") return Sys.bright >= 0 ? [{ n: "brightness", v: Sys.bright, set: v => Sys.setBright(v) }] : [{ n: "This screen's brightness cannot be set", dim: true }];
         if (n === "network") return [{ n: "internet", v: !Web.linked ? "not connected" : Web.dead ? "signal, but no internet" : Web.known ? "works" : "checking" }, { n: "used today on this laptop", v: P.size(Web.usedToday) + (Conf.limit ? ` of ${Conf.limit} GB` : "") }, { n: "daily limit", pick: Conf.limit ? Conf.limit + " GB" : "none", turn: d => Conf.limit = Math.max(0, Conf.limit + d) }].concat(wifi.rows());
@@ -33,11 +33,11 @@ Pop {
         const f = facts; return f.length < 5 ? [{ n: "Looking", dim: true }] : [info2("name", f[0]), info2("system", f[1]), info2("kernel", f[2]), info2("processor", f[3] + " threads"), info2("on for", P.span(+f[4]))];
     }
     function draw(b) {
-        const L = rows(), w = Math.min(112, b.w - 4), h = Math.min(b.h - 4, 26), x = Math.floor((b.w - w) / 2), y = Math.floor((b.h - h) / 2), X = x + 25, iw = w - 28, room = h - 6; sel = Math.max(0, Math.min(sel, L.length - 1)); const top = Math.max(0, sel - room + 1); b.pop(x, y, w, h, "settings", pages[page]);
+        const L = rows(), w = Math.min(118, b.w - 4), h = Math.min(b.h - 4, 26), x = Math.floor((b.w - w) / 2), y = Math.floor((b.h - h) / 2), X = x + 25, iw = w - 28, gap = L.length <= Math.floor((h - 5) / 2) ? 2 : 1, room = Math.floor((h - 5) / gap); sel = Math.max(0, Math.min(sel, L.length - 1)); const top = Math.max(0, sel - room + 1); b.pop(x, y, w, h, "settings", pages[page]);
         pages.forEach((n, i) => { const on = i === page, yy = y + 2 + i * 2; if (on) b.fill(x + 2, yy, 18, 1, c.lab); b.put(x + 4, yy, n, on ? c.ink : c.val, on ? c.lab : "", on); b.click(x + 2, yy, 18, 2, () => { page = i; sel = 0; typing = false; }); }); for (let j = 2; j < h - 2; j++) b.put(x + 22, y + j, "│", "w.14");
         L.slice(top, top + room).forEach((r, k) => {
-            const i = top + k, yy = y + 2 + k, on = i === sel, bg = on ? c.hover : "", v = r.v; if (on) b.fill(X - 1, yy, iw + 2, 1, bg); b.put(X + 1, yy, K.fit(r.n, iw - (r.dim ? 2 : 42)), r.dim ? c.dim : on ? c.lab : c.val, bg, on); b.click(X, yy, iw, 1, () => { sel = i; if (r.do) r.do(); else if (r.turn) r.turn(1); });
-            const vx = X + iw - 40; if (r.set) { b.bars(vx, yy, 30, v); b.put(vx + 32, yy, K.padL(Math.round(v), 3) + "%", c.val, bg); b.click(vx, yy, 30, 1, (btn, cx) => { sel = i; r.set(Math.round((cx + 1) / 30 * 20) * 5); }, n => r.set(Math.max(0, Math.min(100, v + n * 5)))); }
+            const i = top + k, yy = y + 2 + k * gap, on = i === sel, bg = on ? "w.09" : "", v = r.v; if (on) b.fill(X - 1, yy, iw + 2, 1, bg); b.put(X + 1, yy, K.fit(r.n, r.dim ? iw - 2 : 26), r.dim ? c.dim : on ? c.lab : c.val, bg, on); b.click(X, yy, iw, 1, () => { sel = i; if (r.do) r.do(); else if (r.turn) r.turn(1); });
+            const vx = X + 28; if (r.set) { b.bars(vx, yy, 30, v); b.put(vx + 32, yy, K.padL(Math.round(v), 3) + "%", c.val, bg); b.click(vx, yy, 30, 1, (btn, cx) => { sel = i; r.set(Math.round((cx + 1) / 30 * 20) * 5); }, n => r.set(Math.max(0, Math.min(100, v + n * 5)))); }
             else if (r.bar !== undefined) { b.meter(vx, yy, 18, r.bar); b.put(vx + 20, yy, v, c.val, bg); } else if (r.pick !== undefined) { b.put(vx, yy, `< ${r.pick} >`, c.val, bg); } else if (typeof v === "boolean") b.put(vx, yy, v ? " on " : " off", v ? c.ink : c.dim, v ? c.lab : bg, v); else if (v !== undefined) b.put(vx, yy, K.fit(v, 40), c.dim, bg);
         });
         if (typing) { b.pop(x + 25, y + h - 7, 50, 4, "city, empty finds it by itself"); const e = b.put(x + 28, y + h - 5, K.clean(typed).slice(-42), c.val); b.put(e, y + h - 5, " ", c.ink, c.lab); }

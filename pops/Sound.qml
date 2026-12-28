@@ -10,6 +10,6 @@ Pop {
         for (const a of Snd.apps) L.push({ n: Snd.label(a), v: a.audio.muted ? 0 : Math.min(100, Math.round(a.audio.volume * 100)), set: v => Snd.setOn(a, v), do: () => a.audio.muted = !a.audio.muted });
         return L;
     }
-    function draw(b) { menu(b, "sound", "sound", rows(), [["enter", "on or off"], ["h l", "change"], ["tab", "next menu"]], 56); }
+    function draw(b) { menu(b, "sound", "sound", rows(), [["enter", "on or off"], ["h l", "change"], ["tab", "next menu"]]); }
     function key(k) { return menuKey(k, rows()); }
 }

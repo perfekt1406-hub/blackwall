@@ -13,6 +13,6 @@ Pop {
         }
         if (Sys.bright >= 0) L.push({ n: "screen brightness", v: Sys.bright, set: v => Sys.setBright(v) }); L.push({ n: "what uses the most", v: "", do: () => host.show("top") }); return L;
     }
-    function draw(b) { menu(b, "battery", "battery", rows(), undefined, 58); }
+    function draw(b) { menu(b, "battery", "battery", rows(), undefined); }
     function key(k) { return menuKey(k, rows()); }
 }

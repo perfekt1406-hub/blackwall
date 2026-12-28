@@ -10,3 +10,4 @@ singleton Jobs Jobs.qml
 singleton Wx Wx.qml
 singleton Web Web.qml
 singleton Rec Rec.qml
+singleton Wins Wins.qml

@@ -28,11 +28,10 @@ PanelWindow {
         function onMuteChanged() { if (Date.now() - win.changed > 400) win.flash("volume"); }
         function onMicChanged() { win.flash("microphone"); }
     }
-    Connections { target: Do; function onSaid(text, bad) { win.words = text; win.kind = bad ? "problem" : "done"; win.shown = true; hide.interval = 3000; hide.restart(); grid.redraw(); } }
     Connections { target: Sys; function onBrightSet() { win.flash("brightness"); } }
-    Rectangle { x: 4; y: 9; width: parent.width - 8; height: 41; color: K.pane(Conf.theme); opacity: Math.max(0.3, Conf.dark - 0.14) }
+    Glass { x: 4; y: 9; width: parent.width - 8; height: 41; dark: Math.max(0.3, Conf.dark - 0.14) }
     Grid {
-        id: grid; anchors.fill: parent; theme: Conf.theme
+        id: grid; anchors.fill: parent; theme: Conf.theme; glow: Conf.fx
         paint: b => {
             const C = K.C; b.box(0, 0, 44, 3, win.kind, "", true, true); if (win.kind === "done" || win.kind === "problem") { b.put(3, 1, K.fit(win.words, 38), C.val); return; } if (win.kind === "microphone") { b.put(3, 1, Snd.mic ? "on" : "off", Snd.mic ? C.lab : C.dim, "", 1); return; }
             const v = win.kind === "brightness" ? Sys.bright : Snd.mute ? 0 : Snd.vol; b.bars(3, 1, 32, v); b.put(37, 1, v > 0 ? K.padL(v, 3) : "off", C.lab, "", 1);

@@ -12,14 +12,15 @@ PanelWindow {
     function acts(t) { return t.n ? t.n.actions.filter(a => a.identifier !== "default" && a.text).slice(0, 3) : []; }
     readonly property var list: Noti.toasts
     property var panes: []
-    anchors { top: true; right: true } margins { top: 20; right: 8 }
+    anchors { top: true; right: true } property int aside: 0             // room for the side panel
+    margins { top: 20; right: 8 + aside }
     exclusionMode: ExclusionMode.Ignore; color: "transparent"; visible: list.length > 0
     implicitWidth: wide * 8; implicitHeight: Math.max(1, list.reduce((n, t) => n + high(t), 0)) * 20
     WlrLayershell.namespace: "tui-pop"; WlrLayershell.layer: WlrLayer.Overlay
     onListChanged: grid.redraw()
-    Repeater { model: win.panes; Rectangle { required property var modelData; x: modelData.x * 8 + 4; y: modelData.y * 20 + 9; width: modelData.w * 8 - 8; height: modelData.h * 20 - 19; color: K.pane(Conf.theme); opacity: Math.max(0.3, Conf.dark - 0.14) } }
+    Repeater { model: win.panes; Glass { required property var modelData; x: modelData.x * 8 + 4; y: modelData.y * 20 + 9; width: modelData.w * 8 - 8; height: modelData.h * 20 - 19; dark: Math.max(0.3, Conf.dark - 0.14) } }
     Grid {
-        id: grid; anchors.fill: parent; theme: Conf.theme
+        id: grid; anchors.fill: parent; theme: Conf.theme; glow: Conf.fx
         paint: b => {
             const C = K.C, w = win.wide; let y = 0; const ps = [];
             for (const t of win.list) {
