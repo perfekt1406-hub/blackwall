@@ -15,6 +15,7 @@ ShellRoot {
     id: root
     readonly property var here: { const m = Hyprland.focusedMonitor; return Quickshell.screens.find(s => m && s.name === m.name) || Quickshell.screens[0]; }
     property var bottom: null
+    property var frames: null
     // kitty takes the theme's colours too (the file is there only while bin/tui-desktop has the look on)
     function dye() { Do.run(["sh", "-c", "f=$XDG_RUNTIME_DIR/tui-kitty.conf; [ -e \"$f\" ] || exit 0; sed -i \"s/^foreground .*/foreground $1/; s/^background #.*/background $2/; s/^cursor #.*/cursor $3/\" \"$f\"; pkill -USR1 -u \"$(id -u)\" -x kitty", "sh", K.tone("#d2d2d2", Conf.theme), K.pane(Conf.theme), K.tone("#ffffff", Conf.theme)]); }
     Connections { target: Conf; function onThemeChanged() { root.dye(); } }
@@ -24,7 +25,7 @@ ShellRoot {
         Scope {
             id: sc
             required property var modelData
-            Frames { screen: sc.modelData } Desks { screen: sc.modelData } Floats { screen: sc.modelData } TopLine { screen: sc.modelData; onOpen: w => root.toggle(w) }
+            Frames { id: fr; screen: sc.modelData; hold: lock.locked; aside: side.shown && side.screen === sc.modelData ? side.width : 0; Component.onCompleted: root.frames = fr } Desks { screen: sc.modelData } Floats { screen: sc.modelData } TopLine { screen: sc.modelData; onOpen: w => root.toggle(w) }
             BottomLine { id: bl; screen: sc.modelData; opened: layer.mode; typed: layer.typed; onOpen: w => root.toggle(w); Component.onCompleted: root.bottom = bl }
         }
     }
@@ -74,6 +75,7 @@ ShellRoot {
         function shotNow(): string { return `${shot.mode} ${shot.visible} ${shot.geo} ${shot.now.join(",")} ${shot.pick.x},${shot.pick.y}`; }
         function sideText(): string { return side.shown ? side.text() : ""; }
         function due(): void { Plans.check(); }
+        function clock(): string { return root.frames.where(); }
         function log(): string { const t = Do.log.join("\n"); Do.log = []; return t; }
     } }
 }
