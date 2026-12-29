@@ -14,12 +14,12 @@ PanelWindow {
     readonly property int w: Math.floor(width / 8) - 2
     readonly property int h: Math.floor(height / 20) - 1
     // Read from the top left. System is watched from afar while something heavy runs: the graphics first. Daily is for a look
-    // or a long evening of notes: the time, the weather and the month along the top, then the page.
+    // or a long evening of notes: one long page at the left, the time and the weather at the top, the cover as the picture.
     // In cells of a 1920 x 1200
     // screen (238 x 56), in the same proportions on others.
     function tiles(ws) {
         const X = v => Math.round(v / 238 * w), Y = v => Math.round(v / 56 * h), t = (n, x, y, x2, y2) => [n, X(x), Y(y), X(x2) - X(x), Y(y2) - Y(y)];
-        if (ws === 5) return [t("clock", 0, 0, 68, 16), t("weather", 68, 0, 198, 16), t("calendar", 198, 0, 238, 16), t("notes", 0, 16, 160, 56), t("todo", 160, 16, 238, 31), t("music", 160, 31, 238, 56)];
+        if (ws === 5) return [t("notes", 0, 0, 72, 56), t("clock", 72, 0, 160, 18), t("calendar", 72, 18, 160, 38), t("todo", 72, 38, 160, 56), t("weather", 160, 0, 238, 18), t("music", 160, 18, 238, 56)];
         const side = [t("running", 148, 0, 238, 15), t("memory", 148, 15, 238, 31), t("network", 148, 31, 238, 45), t("disks", 148, 45, 238, 56)];
         return (Sys.gpu >= 0 ? [t("gpu", 0, 0, 148, 26), t("cpu", 0, 26, 91, 56), t("processes", 91, 26, 148, 56)] : [t("cpu", 0, 0, 148, 30), t("processes", 0, 30, 148, 56)]).concat(side);
     }

@@ -92,22 +92,30 @@ Frame {
         },
         weather: b => wx.strip(b),
         clock: b => {
-            const C = K.C, d = clk.date, [t, ap] = K.h12(Qt.formatTime(d, "HH:mm")).split(" "), big = b.w >= 62 && b.h >= 12, y = b.h > 15 ? 2 : 1, e = big ? b.big(1, y, t, C.lab, 4, 2) : b.big(1, 1, t); big ? b.put(e - 2, y + 10, ap, C.val) : b.put(e + 1, 5, ap, C.val);
+            const C = K.C, d = clk.date, [t, ap] = K.h12(Qt.formatTime(d, "HH:mm")).split(" "), big = b.w >= 62 && b.h >= 12, y = b.h > 14 ? 2 : 1, e = big ? b.big(1, y, t, C.lab, b.w >= 78 ? 5 : 4, 2) : b.big(1, 1, t); !big ? b.put(e + 1, 5, ap, C.val) : b.w - 3 > e ? b.put(b.w - 3, y + 9, ap, C.val) : b.put(e - 2, y + 10, ap, C.val);
             b.put(1, b.h - 1, Qt.formatDate(d, "dddd d MMMM").toLowerCase(), C.val, "", 1);
             const hm = Qt.formatTime(d, "HH:mm"), n = Plans.of(d).find(p => !p.done && p.t > hm); if (n) { const s = K.fit(`${K.h12(n.t)} ${n.s}`, b.w - 28); b.put(b.w - 1 - s.length, b.h - 1, s, C.dim); }
         },
-        // a page to write on; beside it the other notes, enough of each to read
+        // one long page to write on, the other notes at its foot; in a wide window beside it, with enough of each to read
         notes: b => {
-            const C = K.C, on = win.on, side = b.w > 110, L = note.seen(), mw = Math.min(84, b.w - (side ? 58 : 6)), X = side ? 1 : Math.max(1, Math.floor((b.w - mw) / 2)), pw = X + mw + 2, cards = side ? b.w - pw - 3 : 0, room = Math.max(1, Math.floor((b.h - 3) / 6)), at = Math.max(0, L.findIndex(f => f.path === note.path)), top = Math.max(0, at - room + 1);
-            note.body(b, X, 1, mw, b.h - 3, on, true); b.hints(X, b.h - 1, [["^n", "new"], ["^d", "delete"], ["^z", "undelete"]]); const words = (note.doc.text().match(/[^\s#*\[\]-]+/g) || []).length + " words"; b.put(X + mw - words.length, b.h - 1, words, C.low);
-            if (!cards) return; const x = pw + 3; for (let j = 1; j < b.h; j++) b.put(pw, j, "│", "w.14"); if (!L.length) b.put(x, 1, "No notes yet", C.dim);
-            let y = 1; for (const f of L.slice(top)) { const me = f.path === note.path, d = Qt.formatDate(new Date(f.at), "d MMM"), t = Notes.text(f.path), lines = String(t).split("\n").filter(l => l.trim()).slice(1, 5); if (y + lines.length > b.h - 3) break; if (me) b.fill(x - 1, y, cards, 1, C.slab); b.put(x, y, K.fit(E.name(t), cards - 10), me ? C.lab : C.val, me ? C.slab : "", 1); b.put(x + cards - 2 - d.length, y, d, C.dim, me ? C.slab : ""); lines.forEach((l, i) => b.put(x, y + 1 + i, K.fit(l.trim(), cards - 2), C.dim)); b.click(x - 1, y, cards, lines.length + 1, () => note.load(f.path)); y += lines.length + 2; }
-            b.put(x, b.h - 1, "+", C.lab); b.put(x + 2, b.h - 1, "new note", C.val); b.click(x, b.h - 1, 12, 1, () => note.fresh());
+            const C = K.C, on = win.on, L = note.seen(), side = b.w > 110, foot = !side && b.h > 34 && L.length > 1 ? Math.min(L.length * 3, Math.floor(b.h * .32)) : 0, mw = Math.min(84, b.w - (side ? 58 : 2)), X = side ? 1 : Math.max(1, Math.floor((b.w - mw) / 2)), at = Math.max(0, L.findIndex(f => f.path === note.path)), end = b.h - 2;
+            note.body(b, X, 1, mw, foot ? end - foot - 3 : b.h - 3, on, true); b.hints(X, b.h - 1, [["^n", "new"], ["^d", "delete"], ["^z", "undelete"]]); const words = (note.doc.text().match(/[^\s#*\[\]-]+/g) || []).length + " words"; b.put(X + mw - words.length, b.h - 1, words, C.low);
+            const x = side ? X + mw + 5 : X, w = side ? b.w - x : mw + 1, stop = side ? b.h - 3 : end, most = side ? 4 : 1, top = Math.max(0, at - (side ? Math.floor((b.h - 3) / 6) : Math.floor(foot / 3)) + 1); if (!side && !foot) return; let y = side ? 1 : end - foot;
+            if (side) { for (let j = 1; j < b.h; j++) b.put(x - 3, j, "│", "w.14"); b.put(x, b.h - 1, "+", C.lab); b.put(x + 2, b.h - 1, "new note", C.val); b.click(x, b.h - 1, 12, 1, () => note.fresh()); if (!L.length) b.put(x, 1, "No notes yet", C.dim); } else b.put(X, y - 2, "─".repeat(mw), "w.14");
+            for (const f of L.slice(top)) { const me = f.path === note.path, d = Qt.formatDate(new Date(f.at), "d MMM"), t = Notes.text(f.path), lines = String(t).split("\n").filter(l => l.trim()).slice(1, 1 + most); if (y + lines.length > stop) break; if (me) b.fill(x - 1, y, w + 1, 1, C.slab); b.put(x, y, K.fit(E.name(t), w - 9), me ? C.lab : C.val, me ? C.slab : "", 1); b.put(x + w - 1 - d.length, y, d, C.dim, me ? C.slab : ""); lines.forEach((l, i) => b.put(x, y + 1 + i, K.fit(l.trim(), w - 1), C.dim)); b.click(x - 1, y, w + 1, lines.length + 1, () => note.load(f.path)); y += lines.length + 2; }
         },
         calendar: b => {
             const C = K.C, d = cal.day, Y = d.getFullYear(), M = d.getMonth(), first = (new Date(Y, M, 1).getDay() + 6) % 7, n = new Date(Y, M + 1, 0).getDate(), now = Plans.key(new Date()), st = Math.max(4, Math.min(8, Math.floor((b.w - 3) / 7))), x = 1; b.put(x, 1, Qt.formatDate(d, "MMMM yyyy").toLowerCase(), C.lab, "", 1);
             for (const [s, dx, m] of [["‹", 9, -1], ["›", 4, 1]]) { b.put(b.w - dx, 1, s, C.val); b.click(b.w - dx - 2, 1, 4, 1, () => cal.month(m)); }
-            "mo tu we th fr sa su".split(" ").forEach((s, i) => b.put(x + i * st, 3, K.padL(s, 3), C.low)); for (let i = 1; i <= n; i++) { const q = first + i - 1, D = new Date(Y, M, i, 12), t = Plans.key(D) === now, me = i === d.getDate(), cx = x + (q % 7) * st, y = 4 + Math.floor(q / 7), bg = t ? C.lab : me ? C.slab : ""; b.put(cx, y, K.padL(i, 3) + (Plans.of(D).some(p => !p.done) ? "•" : " "), t ? C.ink : q % 7 > 4 ? C.dim : C.val, bg, t); b.click(cx, y, st, 1, () => { cal.day = D; cal.row = -1; }); }
+            // with room enough a wall calendar: what is planned stands on its day, days gone by are dim
+            const wall = b.w >= 60 && b.h >= 16, cw = wall ? Math.floor((b.w - 1) / 7) : st, brief = s => { let o = ""; for (const p of s.split(" ")) { if ((o + " " + p).trim().length > cw - 2) break; o = (o + " " + p).trim(); } return o || K.fit(s, cw - 2); };
+            "mo tu we th fr sa su".split(" ").forEach((s, i) => b.put(x + i * cw, 3, wall ? s : K.padL(s, 3), C.low));
+            for (let i = 1; i <= n; i++) {
+                const q = first + i - 1, D = new Date(Y, M, i, 12), key = Plans.key(D), t = key === now, me = i === d.getDate(), cx = x + (q % 7) * cw, y = wall ? 5 + Math.floor(q / 7) * 2 : 4 + Math.floor(q / 7), bg = t ? C.lab : me ? C.slab : "", L = Plans.of(D).filter(p => !p.done);
+                if (wall) { if (bg) b.fill(cx - 1, y, cw - 1, 2, bg); b.put(cx, y, String(i), t ? C.ink : key < now ? C.low : q % 7 > 4 ? C.dim : C.val, bg, t || L.length > 0); if (L.length > 1) b.put(cx + cw - 4, y, "+" + (L.length - 1), t ? C.ink : C.dim, bg); if (L.length) b.put(cx, y + 1, brief(L[0].s), t ? C.ink : C.dim, bg); }
+                else b.put(cx, y, K.padL(i, 3) + (L.length ? "•" : " "), t ? C.ink : q % 7 > 4 ? C.dim : C.val, bg, t);
+                b.click(cx, y, cw, wall ? 2 : 1, () => { cal.day = D; cal.row = -1; });
+            }
             b.click(0, 0, b.w, b.h - 1, () => {}, k => cal.month(k > 0 ? -1 : 1)); if (cal.typing) win.typing(b, x, b.h - 1, b.w - 2);
         },
         // the day chosen in the calendar, then everything planned after it
@@ -121,9 +129,11 @@ Frame {
         },
         // the cover (see `art`) or a record, the title beside it, the time below
         music: b => {
-            const C = K.C, p = win.player, r = win.artRows, cw = r * 2.5, x = cw + 4, w = b.w - x - 1; if (!art.ready) win.record(b, 1, 1, cw, r, !!p); if (!p) { b.put(x, 1, "Nothing is playing", C.dim); return; }
-            const len = p.length > 0 && p.length < 1e6 ? p.length : 0, pos = Math.max(0, p.position || 0); let y = 1; if (w > 8) { for (const l of K.wrap(p.trackTitle || "Unknown", w, 4)) b.put(x, y++, l, C.lab, "", 1); y++; for (const l of K.wrap(p.trackArtist || "", w, 3)) b.put(x, y++, l, C.val); for (const l of K.wrap(p.trackAlbum || "", w, 2)) b.put(x, y++, l, C.dim); if (y < r) b.put(x, r, K.fit((p.identity || "").toLowerCase(), w), C.low); }
-            const Y = r + 2, gw = b.w - 2; if (len) { b.bars(1, Y, gw, pos / len * 100); b.click(1, Y, gw, 1, (btn, cx) => { if (p.canSeek) p.position = len * (cx + .5) / gw; }); b.put(1, Y + 1, P.clock(pos), C.val); const e = P.clock(len); b.put(b.w - 1 - e.length, Y + 1, e, C.dim); }
+            const C = K.C, p = win.player, r = win.artRows, cw = r * 2.5, tall = win.portrait; if (!art.ready) win.record(b, 1, 1, cw, r, !!p); const x = tall ? 1 : cw + 4, w = b.w - x - 1; if (!p) { b.put(x, tall ? r + 2 : 1, "Nothing is playing", C.dim); return; }
+            const len = p.length > 0 && p.length < 1e6 ? p.length : 0, pos = Math.max(0, p.position || 0), app = (p.identity || "").toLowerCase(); let y = 1;
+            if (tall) { b.put(1, r + 2, K.fit(p.trackTitle || "Unknown", w - app.length - 2), C.lab, "", 1); b.put(b.w - 1 - app.length, r + 2, app, C.low); const a = K.fit(p.trackArtist || "", w), e = a ? b.put(1, r + 3, a, C.val) + 2 : 1; if (b.w - 1 - e > 6) b.put(e, r + 3, K.fit(p.trackAlbum || "", b.w - 1 - e), C.dim); }
+            else if (w > 8) { for (const l of K.wrap(p.trackTitle || "Unknown", w, 4)) b.put(x, y++, l, C.lab, "", 1); y++; for (const l of K.wrap(p.trackArtist || "", w, 3)) b.put(x, y++, l, C.val); for (const l of K.wrap(p.trackAlbum || "", w, 2)) b.put(x, y++, l, C.dim); if (y < r) b.put(x, r, K.fit(app, w), C.low); }
+            const Y = r + (tall ? 5 : 2), gw = b.w - 2; if (len) { b.bars(1, Y, gw, pos / len * 100); b.click(1, Y, gw, 1, (btn, cx) => { if (p.canSeek) p.position = len * (cx + .5) / gw; }); b.put(1, Y + 1, P.clock(pos), C.val); const e = P.clock(len); b.put(b.w - 1 - e.length, Y + 1, e, C.dim); }
             const parts = [["prev", () => p.previous()], [p.isPlaying ? "pause" : "play ", () => p.togglePlaying()], ["next", () => p.next()]]; let q = Math.floor((b.w - 19) / 2); for (const [t, fn] of parts) { b.put(q, Y + 1, t, C.val); b.click(q, Y + 1, t.length, 1, fn); q += t.length + 3; }
         }
     })
@@ -154,7 +164,9 @@ Frame {
         }
     }
     // the album cover in blocks as big as the dots of the graphs, in the greys (or the hue) of the theme
-    readonly property int artRows: 2 * Math.floor(Math.max(4, Math.min(18, g.rows - 4, (g.cols - 24) / 2.5)) / 2)
+    // in an upright window it fills the width and the title goes under it
+    readonly property bool portrait: g.cols < 100 && g.rows >= 27 && g.rows - 7 >= (g.cols - 24) / 2.5
+    readonly property int artRows: 2 * Math.floor(Math.max(4, portrait ? Math.min(g.rows - 7, (g.cols - 2) / 2.5) : Math.min(18, g.rows - 4, (g.cols - 24) / 2.5)) / 2)
     Item {
         id: art
         readonly property bool ready: win.kind === "music" && !!win.player && pic.status === Image.Ready
