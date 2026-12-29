@@ -22,7 +22,7 @@ Singleton {
         const i = t.indexOf("\n"), up = parseFloat(t.slice(0, i)) || 0, st = P.stats(t.slice(i + 1)), now = Date.now(), first = !before || now - at > 60000, L = P.programs(st, before, (now - at) / 1000, 100, names), by = {}, start = {};
         for (const p of st) { by[p.pid] = p; start[p.pid + ":" + p.start] = +p.start / 100; }
         for (const g of L) { g.term = g.pids.some(k => P.fromTerminal(by, +k.split(":")[0])); g.secs = Math.max(0, up - Math.min(...g.pids.map(k => start[k]))); }
-        before = st; at = now; progs = L; const keep = {}; for (const k in names) if (start[k] !== undefined) keep[k] = names[k];
+        before = st; at = now; progs = L; uptime = up; const keep = {}; for (const k in names) if (start[k] !== undefined) keep[k] = names[k];
         const want = st.filter(q => (q.ticks > 20 || q.rss > 3e7) && P.VAGUE.test(q.name) && names[q.pid + ":" + q.start] === undefined); names = keep;
         if (want.length && !who.running) { asking = want; who.command = ["sh", "-c", "for p; do printf '%s\\t' $p; tr '\\0\\n\\t' '\\037  ' < /proc/$p/cmdline 2>/dev/null; echo; done", "sh", ...want.map(q => String(q.pid))]; who.running = true; }
         looked(first);

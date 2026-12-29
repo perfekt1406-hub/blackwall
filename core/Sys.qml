@@ -13,6 +13,9 @@ Singleton {
     property real gpu: -1               // the NVIDIA card if there is one, else the graphics that have a file for it
     property real nv: -1
     property real nvTmp: -1             // its temperature
+    property real nvW: -1               // watts
+    property real nvUsed: -1            // its memory in GB, and how much there is
+    property real nvAll: -1
     property real tmp: -1
     property real memPct: 0
     property real memUsed: 0
@@ -71,9 +74,9 @@ Singleton {
     property bool nvWas: false
     Process {
         id: smi; running: true
-        command: ["sh", "-c", "ls /proc/driver/nvidia/gpus/* >/dev/null 2>&1 && exec nvidia-smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits -l 2 2>/dev/null"]
-        stdout: SplitParser { onRead: l => { const p = l.split(","), v = parseInt(p[0]), t = parseFloat(p[1]); s.nv = isNaN(v) ? -1 : v; s.nvTmp = isNaN(t) ? -1 : t; } }
-        onExited: { s.nv = -1; s.nvTmp = -1; }
+        command: ["sh", "-c", "ls /proc/driver/nvidia/gpus/* >/dev/null 2>&1 && exec nvidia-smi --query-gpu=utilization.gpu,temperature.gpu,power.draw,memory.used,memory.total --format=csv,noheader,nounits -l 2 2>/dev/null"]
+        stdout: SplitParser { onRead: l => { const p = l.split(",").map(x => { const v = parseFloat(x); return isNaN(v) ? -1 : v; }); s.nv = p[0]; s.nvTmp = p[1] ?? -1; s.nvW = p[2] ?? -1; s.nvUsed = p[3] >= 0 ? p[3] / 1024 : -1; s.nvAll = p[4] > 0 ? p[4] / 1024 : -1; } }
+        onExited: { s.nv = s.nvTmp = s.nvW = s.nvUsed = s.nvAll = -1; }
     }
     Timer { interval: 15000; running: !smi.running; repeat: true; onTriggered: smi.running = true }
     Timer { interval: 2000; running: true; repeat: true; triggeredOnStart: true; onTriggered: s.sample() }

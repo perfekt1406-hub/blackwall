@@ -32,6 +32,9 @@ function tone(c, theme) {
 }
 
 function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/ /g, "&nbsp;"); }
+var DIGITS = { 0: [7,5,5,5,7], 1: [2,6,2,2,7], 2: [7,1,7,4,7], 3: [7,1,7,1,7], 4: [5,5,7,1,1], 5: [7,4,7,1,7], 6: [7,4,7,5,7], 7: [7,1,1,1,1], 8: [7,5,7,5,7], 9: [7,5,7,1,7], "-": [0,0,7,0,0], ":": [0,1,0,1,0] };
+// words into lines of at most n cells, at most max lines
+function wrap(s, n, max) { var o = [], l = ""; for (var w of clean(s).split(" ")) { if (l && l.length + 1 + w.length > n) { o.push(l); l = w; } else l = l ? l + " " + w : w; } if (l) o.push(l); if (o.length > max) o = o.slice(0, max - 1).concat([o.slice(max - 1).join(" ")]); return o.map(function (q) { return fit(q, n); }); }
 function padL(s, n) { s = String(s); while (s.length < n) s = " " + s; return s; }
 function padR(s, n) { s = String(s); while (s.length < n) s += " "; return s.slice(0, n); }
 // what is safe in one cell: control characters and anything that is not exactly one cell wide becomes a stand-in
@@ -73,10 +76,16 @@ Buf.prototype = {
     },
     bars: function (x, y, n, v) { for (var i = 0; i < n; i++) this.put(x + i, y, "▌", i < v / 100 * n ? C.lab : C.off); },
     meter: function (x, y, n, v) { var k = Math.round(v / 100 * n); for (var i = 0; i < n; i++) this.put(x + i, y, "▌", i < k ? level((i + 1) / n * 130) : "w.13"); },
-    // filled braille graph, 2 x 4 dots per cell, newest value on the right
-    graph: function (x, y, w, h, data, max, col) {
-        var L = [0x40, 0x04, 0x02, 0x01], R = [0x80, 0x20, 0x10, 0x08], n = w * 2, d = data.slice(-n); while (d.length < n) d.unshift(0); max = max || 100;
-        for (var i = 0; i < w; i++) for (var j = 0; j < h; j++) { var b = (h - 1 - j) * 4, bits = 0; for (var k = 0; k < 4; k++) { if (d[i * 2] / max * h * 4 > b + k) bits |= L[k]; if (d[i * 2 + 1] / max * h * 4 > b + k) bits |= R[k]; } if (bits) this.put(x + i, y + j, String.fromCharCode(0x2800 + bits), col || level((h - j) / h * 100)); }
+    // big digits, 3 x 5 blocks each; one block is bw cells wide and bh rows high
+    big: function (x, y, s, col, bw, bh) {
+        bw = bw || 2; bh = bh || 1;
+        for (var ch of String(s)) { var n = ch === ":" ? 1 : 3, D = DIGITS[ch] || [0, 0, 0, 0, 0]; for (var j = 0; j < 5; j++) for (var i = 0; i < n; i++) if (D[j] >> (n - 1 - i) & 1) this.fill(x + i * bw, y + j * bh, bw, bh, col || C.lab); x += n * bw + 2; }
+        return x - 2;
+    },
+    // filled braille graph, 2 x 4 dots per cell, newest value on the right; down: it hangs from the top
+    graph: function (x, y, w, h, data, max, col, down) {
+        var L = down ? [0x01, 0x02, 0x04, 0x40] : [0x40, 0x04, 0x02, 0x01], R = down ? [0x08, 0x10, 0x20, 0x80] : [0x80, 0x20, 0x10, 0x08], n = w * 2, d = data.slice(-n); while (d.length < n) d.unshift(0); max = max || 100;
+        for (var i = 0; i < w; i++) for (var j = 0; j < h; j++) { var b = (down ? j : h - 1 - j) * 4, bits = 0; for (var k = 0; k < 4; k++) { if (d[i * 2] / max * h * 4 > b + k) bits |= L[k]; if (d[i * 2 + 1] / max * h * 4 > b + k) bits |= R[k]; } if (bits) this.put(x + i, y + j, String.fromCharCode(0x2800 + bits), col || level((down ? j + 1 : h - j) / h * 100)); }
     },
     hints: function (x, y, L) { for (var p of L) { x = this.put(x, y, p[0] + " ", C.lab); x = this.put(x, y, p[1], C.dim) + 3; } return x; },
     text: function (y) { return this.cells[y].map(function (c) { return c[0]; }).join(""); },

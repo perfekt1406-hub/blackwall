@@ -77,6 +77,7 @@ ShellRoot {
         function due(): void { Plans.check(); }
         function clock(): string { return root.frames.where(); }
         function gpu(): string { return `${Math.round(Sys.gpu)} ${Sys.nv >= 0 ? "nvidia " + Math.round(Sys.nvTmp) : "other"}`; }
+        function fill(): void { let a = 30, b = 12, m = 48, t = 52, d = 0, u = 0; const r = n => (Math.random() - .5) * n, lim = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), H = Sys.hist; for (const k in H) H[k].length = 0; for (let i = 0; i < 600; i++) { a = lim(a + r(16) + (28 - a) * .08, 3, 96); b = lim(b + r(12) + (18 - b) * .06, 0, 90); m = lim(m + r(1.2), 40, 66); t = lim(t + r(3) + (54 - t) * .05, 44, 72); d = i % 90 < 34 ? lim(d + r(9e5) + 1.2e5, 2e4, 6e6) : lim(d * .7, 4e3, 6e6); u = lim(u * .8 + Math.random() * 9e4, 1e3, 1e6); H.cpu.push(a); H.gpu.push(b); H.mem.push(m); H.tmp.push(t); H.down.push(d); H.up.push(u); } Sys.tick(); }
         function heat(): string { Sys.hot = true; Sys.tick(); return String(Math.round(Sys.tmp)); }
         function log(): string { const t = Do.log.join("\n"); Do.log = []; return t; }
     } }

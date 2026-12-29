@@ -19,9 +19,9 @@ Pop {
     function closed() { store(); Notes.busy = false; }
     function seen() { const q = find.toLowerCase(); return Notes.files.filter(f => !q || Notes.text(f.path).toLowerCase().includes(q)); }
     // the text itself, w cells wide and vh rows high; also used by the window on desktop 5
-    function body(b, X, Y, mw, vh, focus) {
+    function body(b, X, Y, mw, vh, focus, plain) {
         const R = doc.wrap(mw), cr = doc.rowOf(R); if (cr < from) from = cr; if (cr >= from + vh) from = cr - vh + 1; from = Math.max(0, Math.min(from, R.length - 1));
-        for (let i = 0; i < vh; i++) { const r = R[from + i]; if (!r) { b.put(X, Y + i, "~", c.line); continue; } const line = doc.t[r[0]], hd = line[0] === "#", done = /^\s*- \[x\]/i.test(line); b.put(X, Y + i, r[2], hd ? c.lab : done ? c.dim : c.val, "", hd); if (focus && from + i === cr) { const cx = K.clean(r[2].slice(0, doc.x - r[1])).length, ch = K.clean(r[2].slice(doc.x - r[1]))[0] || " "; b.put(X + cx, Y + i, ch, c.ink, c.lab); } }
+        for (let i = 0; i < vh; i++) { const r = R[from + i]; if (!r) { if (!plain) b.put(X, Y + i, "~", c.line); continue; } const line = doc.t[r[0]], hd = line[0] === "#", done = /^\s*- \[x\]/i.test(line); b.put(X, Y + i, r[2], hd ? c.lab : done ? c.dim : c.val, "", hd); if (focus && from + i === cr) { const cx = K.clean(r[2].slice(0, doc.x - r[1])).length, ch = K.clean(r[2].slice(doc.x - r[1]))[0] || " "; b.put(X + cx, Y + i, ch, c.ink, c.lab); } }
         const f0 = from; b.click(X, Y, mw + 1, vh, (btn, cx) => {}, null); for (let i = 0; i < vh; i++) b.click(X, Y + i, mw + 1, 1, (btn, cx) => { const r = R[Math.min(R.length - 1, f0 + i)]; doc.y = r[0]; doc.x = f0 + i < R.length ? Math.min(doc.t[r[0]].length, r[1] + Math.min(cx, r[2].length)) : doc.t[r[0]].length; }, n => { for (let k = 0; k < Math.abs(n) * 3; k++) doc.key(n > 0 ? "Up" : "Down"); });
     }
     function draw(b) {
