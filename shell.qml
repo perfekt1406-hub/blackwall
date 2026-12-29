@@ -76,6 +76,7 @@ ShellRoot {
         function sideText(): string { return side.shown ? side.text() : ""; }
         function due(): void { Plans.check(); }
         function clock(): string { return root.frames.where(); }
+        function gpu(): string { return `${Math.round(Sys.gpu)} ${Sys.nv >= 0 ? "nvidia" : "other"}`; }
         function log(): string { const t = Do.log.join("\n"); Do.log = []; return t; }
     } }
 }

@@ -95,6 +95,7 @@ Each of these adds one feature. The rest works without them.
 | Screenshots, saved in `~/Pictures/Screenshots` | `grim`, `imagemagick` and `wl-clipboard` |
 | Text from a screenshot | `tesseract` and `tesseract-data-eng` |
 | Screen recording | `gpu-screen-recorder` |
+| Load of an NVIDIA card in the top bar | `nvidia-utils` |
 | Changing the wallpaper | `awww` |
 
 The clipboard history and the wallpaper need a program that keeps running. Start both from `hyprland.lua`:
