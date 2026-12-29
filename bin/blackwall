@@ -2,8 +2,10 @@
 # blackwall on      switch this session to the terminal look
 # blackwall off     back to the normal desktop
 # blackwall status
-# Changes are live only; logging out or restarting also brings the normal desktop back.
+# blackwall login on|off   start it at every login, or not any more
+# Changes are live only; logging out or restarting brings the normal desktop back, unless "login on" is set.
 DIR=$(dirname "$(dirname "$(readlink -f "$0")")"); UNIT=blackwall.service; LOG=${XDG_RUNTIME_DIR:-/tmp}/blackwall.log
+LOGIN=$HOME/.local/state/blackwall/login      # there: start at login
 old() { pgrep -u "$(id -u)" -x qs | while read -r p; do tr '\0' ' ' < /proc/$p/cmdline | grep -q -- "-p " || echo $p; done; }      # the normal shell runs without -p
 # kitty reads this file (last line of kitty.conf); SIGUSR1 makes open windows read it again. A restart empties the folder.
 TERMCONF=${XDG_RUNTIME_DIR:-/tmp}/blackwall-kitty.conf
@@ -19,7 +21,7 @@ case $1 in
     qs list --all >/dev/null 2>&1 || true
     more=(); for v in XDG_SESSION_TYPE XDG_SESSION_ID XDG_SEAT XDG_VTNR XDG_BACKEND QT_QPA_PLATFORM XCURSOR_SIZE XCURSOR_THEME BROWSER; do [ -n "${!v}" ] && more+=(-E "$v=${!v}"); done
     systemd-run --user --quiet --collect --unit=$UNIT -p KillMode=mixed -p TimeoutStopSec=5 -E WAYLAND_DISPLAY="$WAYLAND_DISPLAY" -E HYPRLAND_INSTANCE_SIGNATURE="$HYPRLAND_INSTANCE_SIGNATURE" -E XDG_CURRENT_DESKTOP="$XDG_CURRENT_DESKTOP" -E PATH="$PATH" -E QS_ICON_THEME=Papirus "${more[@]}" "$DIR/bin/blackwall" run || { echo "Could not start."; exit 1; }
-    for _ in $(seq 40); do sleep .25; qs -p "$DIR" ipc show >/dev/null 2>&1 && { echo "On. Back with: blackwall off"; exit 0; }; done
+    for _ in $(seq ${WAIT:-40}); do sleep .25; qs -p "$DIR" ipc show >/dev/null 2>&1 && { echo "On. Back with: blackwall off"; exit 0; }; done
     echo "It did not come up, going back. Why: $LOG"; "$0" off; exit 1 ;;
   run)    # inside the unit
     first() { local w; w=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("wallpaper",""))' "$HOME/.local/state/43pr/state.json" 2>/dev/null); s=$HOME/.local/state/blackwall/settings.json; [ -e "$s" ] || [ -z "$w" ] || { mkdir -p "${s%/*}"; python3 -c 'import json,sys;json.dump({"wall":sys.argv[1]},open(sys.argv[2],"w"))' "$w" "$s"; }; }
@@ -31,5 +33,14 @@ case $1 in
     start_old; sleep 4; notify-send -u critical "The terminal look kept crashing" "Your normal desktop is back. Log: $LOG" ;;
   off) systemctl --user stop $UNIT 2>/dev/null; [ -e "$HYPRCONF" ] && look off >/dev/null; for _ in 1 2 3 4 5 6 7 8; do [ -n "$(old)" ] && break; sleep .5; done; [ -n "$(old)" ] || start_old; echo "Your normal desktop is back." ;;
   status) systemctl --user -q is-active $UNIT && echo on || echo off ;;
-  *) sed -n '2,5p' "$0" | sed 's/^# //' ;;
+  login)  # without on or off: what hyprland.lua runs at the start of a session. Not 0 means nothing came up and the normal shell has to be started
+    case $2 in
+      on) mkdir -p "${LOGIN%/*}"; : > "$LOGIN"; echo "blackwall starts at every login now. Not any more with: blackwall login off" ;;
+      off) rm -f "$LOGIN"; echo "Your normal desktop starts at login." ;;
+      '') [ -e "$LOGIN" ] || exit 1
+        systemctl --user stop $UNIT 2>/dev/null        # left over from a session that ended a moment ago
+        WAIT=${WAIT:-120} "$0" on || { sleep 1; [ -n "$(old)" ]; } ;;
+      *) echo "blackwall login on|off"; exit 1 ;;
+    esac ;;
+  *) sed -n '2,6p' "$0" | sed 's/^# //' ;;
 esac

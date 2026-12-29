@@ -4,7 +4,7 @@ A desktop shell for Hyprland drawn entirely in text, in the style of btop, Vim a
 
 ![The blackwall desktop in black and white: status lines at the top and bottom, a large clock, the settings window and the side panel with notifications, a calendar and to-dos](docs/desktop.png)
 
-You turn it on inside a running Hyprland session and off again the same way. It does not edit your configuration or start by itself at login, so logging out also brings back the desktop you had.
+You turn it on inside a running Hyprland session and off again the same way. It does not edit your configuration, and it only starts at login if you set that up. Otherwise logging out also brings back the desktop you had.
 
 It was written for one Arch Linux laptop, and that is where it is used. If you want a shell for another compositor, or one with plugins and a theme editor, this is not it.
 
@@ -40,6 +40,14 @@ blackwall on
 ```
 
 After a few seconds the status lines appear and the terminal prints `On. Back with: blackwall off`. If the shell does not come up, the command goes back to your old desktop and names the log file to read. Kitty windows that were open before you changed `kitty.conf` stay opaque until you reopen them.
+
+To have it at every login, run `blackwall login on` and add this to `hyprland.lua`:
+
+```lua
+hl.on("hyprland.start", function() hl.exec_cmd("blackwall login") end)
+```
+
+If you already start another shell there, put it behind blackwall, as in `hl.exec_cmd("blackwall login || waybar")`. It then runs when blackwall cannot start, and after `blackwall login off`.
 
 To update, run `git pull` in `~/blackwall`, then `blackwall off` and `blackwall on`. To remove it, turn it off, take the added lines out again, and delete the link and the folder.
 
