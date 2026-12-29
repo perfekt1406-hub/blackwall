@@ -118,6 +118,19 @@ cat fetch.zsh >> ~/.zshrc
 
 From then on it starts in every new kitty window and stops at the first key you press. For the boxes around the text, copy `fastfetch.jsonc` to `~/.config/fastfetch/config.jsonc`. This replaces your own fastfetch configuration.
 
+## Neovim
+
+The `nvim/` folder is optional too. It gives Neovim the look of the desktop: the background stays see-through, code is told apart by brightness, bold and italics instead of colours, the status line and tabs look like blackwall's bottom line, and split windows get a name label. When you change the theme in blackwall, open Neovim windows change with it. It uses no plugins and was written for Neovim 0.12.
+
+Add this to `~/.config/nvim/init.lua`:
+
+```lua
+vim.opt.rtp:prepend(vim.fn.expand("~/blackwall/nvim"))
+require("blackwall").setup()
+```
+
+`setup()` also turns on line numbers, the highlighted cursor line and a thin border around pop-ups. For the colours alone, replace the second line with `vim.cmd.colorscheme("blackwall")`.
+
 ## What will surprise you
 
 - Workspaces 4 and 5 belong to the shell. The first shows system readings, the second notes, weather, calendar and music. A window opened there goes to the last other workspace you used. You can switch this off in the settings, under "look".
