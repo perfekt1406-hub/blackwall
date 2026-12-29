@@ -21,17 +21,17 @@ PanelWindow {
         id: grid; anchors.fill: parent; theme: Conf.theme; glow: Conf.fx
         paint: b => {
             const C = K.C, W = b.w, wideEnough = W > 170; let x = 0;
-            const q = (n, v, k, what) => {
+            const q = (n, v, k, what, hot) => {
                 const h = Sys.hist[k], up = h.length > 5 && h[h.length - 1] >= h[h.length - 6], x0 = x;
-                x = b.put(x, 0, " " + n + " ", C.lab, C.slab, 1) + 1; x = b.put(x, 0, v, C.val) + 1; x = b.put(x, 0, up ? "▲" : "▼", up ? C.lab : C.dim) + 1;
+                x = b.put(x, 0, " " + n + " ", hot ? C.ink : C.lab, hot ? C.lab : C.slab, 1) + 1; x = b.put(x, 0, v, C.val) + 1; x = b.put(x, 0, up ? "▲" : "▼", up ? C.lab : C.dim) + 1;
                 if (wideEnough) { b.put(x, 0, "⣀".repeat(10), C.slab); b.graph(x, 0, 10, 1, h, k === "down" ? Math.max(1e6, ...h.slice(-20)) : 100, "#a6a6a6"); x += 10; }
                 b.click(x0, 0, x - x0, 1, () => win.open(what)); x += 2;
             };
             q("CPU", K.padL(Math.round(Sys.cpu), 2) + "%", "cpu", "top");
-            if (Sys.gpu >= 0) q("GPU", K.padL(Math.round(Sys.gpu), 2) + "%", "gpu", "top");
+            if (Sys.gpu >= 0) q("GPU", K.padL(Math.round(Sys.gpu), 2) + "%" + (Sys.nvTmp > 0 ? " " + Math.round(Sys.nvTmp) + "°" : ""), "gpu", "top");
             q("MEM", Sys.memUsed.toFixed(1) + "G", "mem", "topmem");
             if (W > 130) q("NET", K.padL(P.rate(Sys.down), 5), "down", "wifi");
-            if (Sys.hot) q("TMP", Math.round(Sys.tmp) + "°", "tmp", "top");
+            if (Sys.tmp > 0 && (W > 130 || Sys.hot)) q("TMP", Math.round(Sys.tmp) + "°", "tmp", "top", Sys.hot);
             const t = Qt.formatDate(clk.date, "ddd d MMM  ") + K.h12(Qt.formatTime(clk.date, "HH:mm:ss")); let r = W - t.length - 2; b.put(r, 0, " " + t + " ", C.ink, C.lab, 1); b.click(r, 0, t.length + 2, 1, () => win.open("calendar"));
             if (Wx.w && r - x > 40) { const s = `${Wx.w.temp}° ${Wx.w.sky}`; r -= s.length + 3; b.put(r, 0, s, C.val); b.click(r, 0, s.length, 1, () => win.open("weather")); }
             if (Rec.on) { const s = ` rec ${P.clock((Date.now() - Rec.since) / 1000)} `; r -= s.length + 2; b.put(r, 0, s, C.ink, C.lab, 1); b.click(r, 0, s.length, 1, () => Rec.stop()); }

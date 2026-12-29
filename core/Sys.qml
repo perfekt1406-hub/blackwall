@@ -12,13 +12,14 @@ Singleton {
     property real cpu: 0
     property real gpu: -1               // the NVIDIA card if there is one, else the graphics that have a file for it
     property real nv: -1
+    property real nvTmp: -1             // its temperature
     property real tmp: -1
     property real memPct: 0
     property real memUsed: 0
     property var ram: ({})              // GB: all, used by programs, cache, free, swap and how much of it
     property real down: 0
     property real up: 0
-    property bool hot: false            // on above 70, off below 64, so it does not flicker
+    property bool hot: false            // the top bar marks it: on above 70, off below 64, so it does not flicker
     property var hist: ({ cpu: [], gpu: [], mem: [], tmp: [], down: [], up: [] })
     property bool wide: false           // the CPU window is in view: look at every core
     property var cores: []
@@ -70,9 +71,9 @@ Singleton {
     property bool nvWas: false
     Process {
         id: smi; running: true
-        command: ["sh", "-c", "ls /proc/driver/nvidia/gpus/* >/dev/null 2>&1 && exec nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits -l 2 2>/dev/null"]
-        stdout: SplitParser { onRead: l => { const v = parseInt(l); s.nv = isNaN(v) ? -1 : v; } }
-        onExited: s.nv = -1
+        command: ["sh", "-c", "ls /proc/driver/nvidia/gpus/* >/dev/null 2>&1 && exec nvidia-smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits -l 2 2>/dev/null"]
+        stdout: SplitParser { onRead: l => { const p = l.split(","), v = parseInt(p[0]), t = parseFloat(p[1]); s.nv = isNaN(v) ? -1 : v; s.nvTmp = isNaN(t) ? -1 : t; } }
+        onExited: { s.nv = -1; s.nvTmp = -1; }
     }
     Timer { interval: 15000; running: !smi.running; repeat: true; onTriggered: smi.running = true }
     Timer { interval: 2000; running: true; repeat: true; triggeredOnStart: true; onTriggered: s.sample() }
