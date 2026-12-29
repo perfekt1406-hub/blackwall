@@ -9,6 +9,7 @@ import "../engine/Cells.js" as K
 Singleton {
     id: s
     property alias days: a.days
+    property var shown: new Date()      // the day chosen on desktop 5
     signal rang(string text, string when)
     function key(d) { return Qt.formatDate(d, "yyyy-MM-dd"); }
     function of(d) { return days[key(d)] || []; }

@@ -13,12 +13,14 @@ PanelWindow {
     // in cells; a tile's glass ends 2 cells and 1 row before the next one starts
     readonly property int w: Math.floor(width / 8) - 2
     readonly property int h: Math.floor(height / 20) - 1
-    // One tall window at the side and the rest stacked beside it, each as big as what it has to say. In cells of a 1920 x 1200
+    // System is watched from afar while something heavy runs: the graphics first. Daily is for a look or a long evening of
+    // notes: the page first. In cells of a 1920 x 1200
     // screen (238 x 56), in the same proportions on others.
     function tiles(ws) {
         const X = v => Math.round(v / 238 * w), Y = v => Math.round(v / 56 * h), t = (n, x, y, x2, y2) => [n, X(x), Y(y), X(x2) - X(x), Y(y2) - Y(y)];
-        if (ws === 5) return [t("notes", 0, 0, 104, 56), t("calendar", 104, 0, 238, 24), t("weather", 104, 24, 238, 39), t("music", 104, 39, 170, 56), t("clock", 170, 39, 238, 56)];
-        const gpu = Sys.gpu >= 0, m = gpu ? 35 : 28; return [t("processes", 0, 0, 84, 56), t("cpu", 84, 0, 238, gpu ? 21 : m)].concat(gpu ? [t("gpu", 84, 21, 238, m)] : [], [t("memory", 84, m, 144, 56), t("network", 144, m, 238, gpu ? 47 : 44), t("disks", 144, gpu ? 47 : 44, 238, 56)]);
+        if (ws === 5) return [t("clock", 0, 0, 68, 19), t("music", 0, 19, 68, 41), t("notes", 68, 0, 238, 41), t("calendar", 0, 41, 48, 56), t("todo", 48, 41, 108, 56), t("weather", 108, 41, 238, 56)];
+        const side = [t("running", 148, 0, 238, 15), t("memory", 148, 15, 238, 31), t("network", 148, 31, 238, 45), t("disks", 148, 45, 238, 56)];
+        return (Sys.gpu >= 0 ? [t("gpu", 0, 0, 148, 26), t("cpu", 0, 26, 91, 56), t("processes", 91, 26, 148, 56)] : [t("cpu", 0, 0, 148, 30), t("processes", 0, 30, 148, 56)]).concat(side);
     }
     component Desk: Repeater {
         property int ws

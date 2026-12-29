@@ -10,5 +10,5 @@ eval "$(sed -n 2,4p $SRC/test/days.sh)"
 magick -size 600x600 gradient:"#0b0b0b-#8a8a8a" -fill "#f2f2f2" -draw "circle 410,190 410,95" -fill "#141414" -draw "polygon 0,600 0,430 170,300 300,420 430,330 600,460 600,600" -fill "#4c4c4c" -draw "polygon 0,600 0,520 240,440 600,560 600,600" -stroke "#ffffff" -strokewidth 7 -draw "line 60,600 300,430" -draw "line 180,600 306,430" cover.png
 COVER=file://$T/cover.png python3 -I $SRC/test/player.py & M=$!
 qs -p $SRC >qs.log 2>&1 & Q=$!; sleep 4; q test fill
-for w in 5 4; do hyprctl dispatch "hl.dsp.focus({ workspace = $w })" >/dev/null; sleep 1.5; grim $w.png; done; [ -n "$MORE" ] && . $SRC/test/$MORE
+for w in 5 4; do hyprctl dispatch "hl.dsp.focus({ workspace = $w })" >/dev/null; sleep 1.2; q test fill; sleep .4; grim $w.png; done; [ -n "$MORE" ] && . $SRC/test/$MORE
 kill $M; q tui theme purple; hyprctl dispatch "hl.dsp.focus({ workspace = 5 })" >/dev/null; sleep 1.5; grim 5b.png; q tui theme red; hyprctl dispatch "hl.dsp.focus({ workspace = 4 })" >/dev/null; sleep 1.5; grim 4b.png

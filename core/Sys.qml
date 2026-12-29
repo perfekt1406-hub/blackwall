@@ -46,10 +46,15 @@ Singleton {
     property var drops: []
     property int batLeft: 0             // seconds until the clean shutdown; 0 = not known yet
     function drain() { if (!hasBat || plugged) { drops = []; batLeft = 0; return; } const d = drops; if (!d.length || batPct < d[d.length - 1][1]) d.push([Date.now(), batPct]); else if (batPct > d[d.length - 1][1]) d.length = 0; batLeft = P.leftByDrops(d, Conf.stopAt, Date.now()); }
-    function keep(k, v) { const a = hist[k]; a.push(v); if (a.length > 600) a.shift(); }
+    property var slow: ({ cpu: [], gpu: [] })          // the same as averages of 20 seconds, for the last 3 hours
+    property var part: ({ cpu: [], gpu: [] })
+    function keep(k, v) { const a = hist[k]; a.push(v); if (a.length > 600) a.shift(); const q = part[k]; if (!q) return; q.push(v); if (q.length < 10) return; slow[k].push(q.reduce((x, y) => x + y, 0) / q.length); q.length = 0; if (slow[k].length > 600) slow[k].shift(); }
     function read(f) { if (!f.path) return ""; f.reload(); return f.text() || ""; }
+    // every core: against the last time anyone looked, so the first picture is an average and not empty
+    function each(st) { const n = P.cores(st); cores = P.coreLoad(lastCores || n.map(() => [0, 0]), n); lastCores = n; }
+    onWideChanged: if (wide) each(read(fStat))
     function sample() {
-        const st = read(fStat); if (wide) { const n = P.cores(st); cores = P.coreLoad(lastCores, n); lastCores = n; } else lastCores = null;
+        const st = read(fStat); if (wide) each(st);
         const c = P.cpuTimes(st), l = P.cpuLoad(lastCpu, c); if (l !== null) { cpu = l; keep("cpu", l); } lastCpu = c;
         const m = P.memory(read(fMem)); memPct = m.pct; memUsed = m.used; ram = P.ram(fMem.text() || ""); keep("mem", m.pct);
         const d = read(fNet), n = P.traffic(d, lastNet, Conf.netOver), t = Date.now(); if (lastNet && t > lastAt) { down = n.down * 1000 / (t - lastAt); up = n.up * 1000 / (t - lastAt); keep("down", down); keep("up", up); } lastNet = n.cards; lastAt = t; if (d) Web.count(d);
