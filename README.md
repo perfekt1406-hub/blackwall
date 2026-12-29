@@ -104,6 +104,19 @@ hl.exec_cmd("wl-paste --watch cliphist store")
 hl.exec_cmd("awww-daemon")
 ```
 
+## Spinning logo in new terminals
+
+The `fetch/` folder is optional and works without the rest of blackwall. It builds [fetch](https://github.com/areofyl/fetch), which spins the logo of your distribution in 3D, with a small patch that puts the output of fastfetch beside it. You need zsh and kitty.
+
+```sh
+sudo pacman -S --needed base-devel git
+cd ~/blackwall/fetch
+makepkg -si
+cat fetch.zsh >> ~/.zshrc
+```
+
+From then on it starts in every new kitty window and stops at the first key you press. For the boxes the author uses, copy `fastfetch.jsonc` to `~/.config/fastfetch/config.jsonc`. This replaces your own fastfetch configuration.
+
 ## What will surprise you
 
 - Workspaces 4 and 5 belong to the shell. The first shows system readings, the second notes, weather, calendar and music. A window opened there goes to the last other workspace you used. You can switch this off in the settings, under "look".
@@ -140,4 +153,4 @@ The idea for the pop-ups comes from [43PR's dotfiles](https://github.com/43PR/do
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The patch in `fetch/` changes the work of areofyl and stays under the [ISC license](fetch/LICENSE) of that project.

@@ -1,0 +1,24 @@
+# fetch by areofyl, with info.patch: "--info FILE" shows the lines of a file instead of its own system info.
+# fetch.zsh passes it fastfetch's output. Built from a fixed commit; to update, change it and check that the patch still fits.
+pkgname=areofyl-fetch
+pkgver=3.0.0.r0.02d52a2
+pkgrel=3
+pkgdesc="The logo of the distribution spinning in 3D, next to fastfetch's lines"
+arch=('x86_64')
+url="https://github.com/areofyl/fetch"
+license=('ISC')
+depends=('glibc' 'fastfetch')
+makedepends=('git')
+provides=('fetch')
+conflicts=('fetch' 'fetch-git')
+options=('!debug')
+source=("fetch::git+https://github.com/areofyl/fetch.git#commit=02d52a2462fc9271c94e620bcad67dd4067b9cb7"
+        "info.patch")
+sha256sums=('SKIP' '0afcea5808a5a59f491058d14b25662803fce62d374d113e3848fd68d8be040c')
+
+prepare() { patch -d fetch -p1 < info.patch; }
+build() { make -C fetch; }
+package() {
+  make -C fetch DESTDIR="$pkgdir" PREFIX=/usr install
+  install -Dm644 fetch/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
