@@ -107,16 +107,15 @@ hl.exec_cmd("awww-daemon")
 
 ## Spinning logo in new terminals
 
-The `fetch/` folder is optional and works without the rest of blackwall. It builds [fetch](https://github.com/areofyl/fetch), which spins the logo of your distribution in 3D, with a small patch that puts the output of fastfetch beside it. You need zsh and kitty.
+The `fetch/` folder is optional and works without the rest of blackwall. Every new kitty window starts with the Arch logo turning in 3D beside the output of fastfetch. kitty plays it as an animation, so it goes on while you type and scrolls away with the text. You need zsh, kitty and fastfetch. Add this to the end of `~/.zshrc`:
 
 ```sh
-sudo pacman -S --needed base-devel git
-cd ~/blackwall/fetch
-makepkg -si
-cat fetch.zsh >> ~/.zshrc
+source ~/blackwall/fetch/fetch.zsh
 ```
 
-From then on it starts in every new kitty window and stops at the first key you press. For the boxes around the text, copy `fastfetch.jsonc` to `~/.config/fastfetch/config.jsonc`. This replaces your own fastfetch configuration.
+For the boxes around the text, copy `fastfetch.jsonc` to `~/.config/fastfetch/config.jsonc`. This replaces your own fastfetch configuration.
+
+The animation is a recording of [fetch](https://github.com/areofyl/fetch). To run that program itself, with another logo or spin (`fetch --logo debian --rotate-z`), build it with its small patch: `cd ~/blackwall/fetch && makepkg -si`. It runs until you press a key. `spin.py` makes the recording again, for example after you change its size or speed.
 
 ## Neovim
 
