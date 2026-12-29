@@ -13,12 +13,12 @@ PanelWindow {
     // in cells; a tile's glass ends 2 cells and 1 row before the next one starts
     readonly property int w: Math.floor(width / 8) - 2
     readonly property int h: Math.floor(height / 20) - 1
-    // the parts of a 1920 x 1200 screen, in the same proportions on others. Without a reading for the graphics the CPU takes their place
+    // One tall window at the side and the rest stacked beside it, each as big as what it has to say. In cells of a 1920 x 1200
+    // screen (238 x 56), in the same proportions on others.
     function tiles(ws) {
-        if (ws === 4) { const a = Math.round(h * .375), c = Math.round(h * .27), y = a + c, z = h - y, gpu = Sys.gpu >= 0, m = gpu ? Math.round(w * .66) : w, t = Math.round(w / 3), half = Math.floor(w / 2);
-            return [["cpu", 0, 0, m, a]].concat(gpu ? [["gpu", m, 0, w - m, a]] : [], [["memory", 0, a, t, c], ["network", t, a, t, c], ["disks", 2 * t, a, w - 2 * t, c], ["processes", 0, y, half, z], ["largest", half, y, w - half, z]]); }
-        const k = Math.round(h * .24), y = h - k, l = Math.round(w * .295), r = Math.round(w * .31), c = Math.max(16, Math.round(y * .37)), q = 20;
-        return [["clock", 0, 0, l, c], ["calendar", 0, c, l, y - c], ["notes", l, 0, w - l - r, y], ["weather", w - r, 0, r, q], ["music", w - r, q, r, y - q], ["week", 0, y, w, k]];
+        const X = v => Math.round(v / 238 * w), Y = v => Math.round(v / 56 * h), t = (n, x, y, x2, y2) => [n, X(x), Y(y), X(x2) - X(x), Y(y2) - Y(y)];
+        if (ws === 5) return [t("notes", 0, 0, 104, 56), t("calendar", 104, 0, 238, 24), t("weather", 104, 24, 238, 39), t("music", 104, 39, 170, 56), t("clock", 170, 39, 238, 56)];
+        const gpu = Sys.gpu >= 0, m = gpu ? 35 : 28; return [t("processes", 0, 0, 84, 56), t("cpu", 84, 0, 238, gpu ? 21 : m)].concat(gpu ? [t("gpu", 84, 21, 238, m)] : [], [t("memory", 84, m, 144, 56), t("network", 144, m, 238, gpu ? 47 : 44), t("disks", 144, gpu ? 47 : 44, 238, 56)]);
     }
     component Desk: Repeater {
         property int ws

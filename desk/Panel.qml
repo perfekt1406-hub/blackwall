@@ -18,12 +18,12 @@ Frame {
     // ---- cpu, network: with every reading; processes: every 3 seconds; only while in view
     Binding { target: Sys; property: "wide"; value: win.seen; when: win.kind === "cpu" }
     Connections { target: Sys; enabled: win.seen && ["cpu", "gpu", "memory", "network"].includes(win.kind); function onTick() { g.redraw(); } }
-    Connections { target: Procs; enabled: win.seen && win.table2; function onLooked() { g.redraw(); } }
+    Connections { target: Procs; enabled: win.seen && win.procs; function onLooked() { g.redraw(); } }
     Timer { interval: 3000; running: win.seen && win.kind === "processes"; repeat: true; triggeredOnStart: true; onTriggered: Procs.look() }
-    readonly property bool table2: kind === "processes" || kind === "largest"
-    // ---- today, this week
-    SystemClock { id: clk; precision: SystemClock.Minutes; onDateChanged: if (["clock", "week", "calendar"].includes(win.kind)) g.redraw() }
-    Connections { target: Plans; enabled: ["clock", "week", "calendar"].includes(win.kind); function onDaysChanged() { g.redraw(); } }
+    readonly property bool procs: kind === "processes" || kind === "memory"
+    // ---- today
+    SystemClock { id: clk; precision: SystemClock.Minutes; onDateChanged: if (["clock", "calendar"].includes(win.kind)) g.redraw() }
+    Connections { target: Plans; enabled: ["clock", "calendar"].includes(win.kind); function onDaysChanged() { g.redraw(); } }
     // ---- disks
     property var disks: []
     Process { id: df; command: ["sh", "-c", "df -B1 --output=target,size,used -x tmpfs -x devtmpfs -x efivarfs -x overlay -x squashfs | tail -n +2"]; stdout: StdioCollector { onStreamFinished: { const L = [], had = {}; for (const l of text.split("\n")) { const m = /^(.+?)\s+(\d+)\s+(\d+)$/.exec(l.trim()); if (m && +m[2] > 1e9 && !had[m[2] + m[3]]) { had[m[2] + m[3]] = 1; L.push({ n: m[1], size: +m[2], used: +m[3] }); } } win.disks = L; g.redraw(); } } }
@@ -37,7 +37,7 @@ Frame {
     Component.onDestruction: if (kind === "notes") note.closed()
     // the list of notes comes a moment after the start: then the newest one, not an empty page
     Connections { target: Notes; enabled: win.kind === "notes"; function onChanged() { if (!note.path && !note.dirty && Notes.files.length && note.doc.text().replace(/^#+\s*$/, "") === "") note.load(Notes.files[0].path); g.redraw(); } }
-    Connections { target: Wx; enabled: win.kind === "weather" || win.kind === "week"; function onGotChanged() { g.redraw(); } function onFailedChanged() { g.redraw(); } }
+    Connections { target: Wx; enabled: win.kind === "weather"; function onGotChanged() { g.redraw(); } function onFailedChanged() { g.redraw(); } }
     Timer { interval: 20000; running: win.seen && win.kind === "weather"; repeat: true; onTriggered: g.redraw() }
     // ---- music
     readonly property var player: { const L = Mpris.players.values; return L.find(p => p.isPlaying) || L[0] || null; }
@@ -52,19 +52,21 @@ Frame {
             b.graph(lw, 1, gw, h - 2, Sys.hist.cpu); win.past(b, lw, h, gw);
             if (ew) Sys.cores.forEach((v, i) => { const x = b.w - ew + 1 + i * (cw + 1); for (let j = 1; j < h - 1; j++) b.put(x, j, "⣿".repeat(cw), "w.08"); b.graph(x, 1, cw, h - 2, Array(cw * 2).fill(Math.max(v, 3)), 100); b.put(x, h, K.padL(i, Math.min(2, cw)), v > 50 ? C.lab : C.dim); });
         },
+        // under the CPU, on the same time axis; its own memory where the CPU has the cores
         gpu: b => {
-            const C = K.C, lw = b.w > 60 ? 20 : 0, vram = Sys.nvAll > 0, h = b.h - (vram ? 3 : 1), gw = b.w - lw;
+            const C = K.C, side = b.w > 100, lw = side ? 20 : 0, ew = side ? 48 : 0, gw = b.w - lw - ew - (ew ? 3 : 0), h = b.h - 1, x = b.w - ew + 1;
             if (lw) win.number(b, Sys.gpu, [["temp", Sys.nvTmp > 0 ? Math.round(Sys.nvTmp) + "°" : ""], ["power", Sys.nvW > 0 ? Math.round(Sys.nvW) + " W" : ""]]);
             b.graph(lw, 1, gw, h - 2, Sys.hist.gpu); win.past(b, lw, h, gw);
-            if (vram) { const t = `${Sys.nvUsed.toFixed(1)} of ${Sys.nvAll.toFixed(1)}G`; b.put(1, b.h - 1, "memory", C.dim); b.meter(lw || 9, b.h - 1, gw - t.length - 2 - (lw ? 0 : 9), Sys.nvUsed / Sys.nvAll * 100); b.put(b.w - t.length, b.h - 1, t, C.val); }
+            if (ew && Sys.nvAll > 0) { const p = Math.round(Sys.nvUsed / Sys.nvAll * 100) + "%", t = `${Sys.nvUsed.toFixed(1)} of ${Sys.nvAll.toFixed(1)}G`; b.put(x, 1, "video memory", C.dim); b.put(b.w - 1 - t.length, 1, t, C.val); for (let j = 0; j < 3; j++) for (let i = 0; i < 46; i++) b.put(x + i, 3 + j, "▌", i < Sys.nvUsed / Sys.nvAll * 46 ? C.lab : "w.13"); b.put(x, 7, p, C.lab, "", 1); b.put(x + p.length + 1, 7, "in use", C.dim); }
         },
-        // what the memory is made of, as one thick bar
+        // what the memory is made of, and who has most of it
         memory: b => {
-            const C = K.C, r = Sys.ram, g1 = v => v.toFixed(1) + "G", w = b.w - 2, th = Math.max(1, Math.min(3, b.h - 8)); if (!r.all) return;
+            const C = K.C, r = Sys.ram, g1 = v => v.toFixed(1) + "G", w = b.w - 2; if (!r.all) return;
             b.put(1, 1, Math.round(Sys.memPct) + "%", C.lab, "", 1); b.put(6, 1, "in use", C.dim); const t = g1(r.all) + " in all"; b.put(b.w - 1 - t.length, 1, t, C.dim);
-            const a = Math.round(r.used / r.all * w), c = Math.min(w, a + Math.round(r.cache / r.all * w)); for (let j = 0; j < th; j++) for (let i = 0; i < w; i++) b.put(1 + i, 3 + j, "▌", i < a ? C.lab : i < c ? "#7c7c7c" : "w.13");
-            let x = 1; for (const [n, v, k] of [["programs", r.used, C.lab], ["cache", r.cache, "#7c7c7c"], ["free", r.free, "w.22"]]) { b.put(x, 4 + th, "▌", k); b.put(x + 2, 4 + th, n, C.dim); b.put(x + 3 + n.length, 4 + th, g1(v), C.val); x += Math.floor(w / 3); }
-            if (r.swap > 0 && b.h > 7 + th) { const s = `${g1(r.swapped)} of ${g1(r.swap)}`; b.put(1, b.h - 2, "swap", C.dim); b.meter(10, b.h - 2, w - 12 - s.length, r.swapped / r.swap * 100); b.put(b.w - 1 - s.length, b.h - 2, s, C.val); }
+            const a = Math.round(r.used / r.all * w), c = Math.min(w, a + Math.round(r.cache / r.all * w)); for (let j = 0; j < 2; j++) for (let i = 0; i < w; i++) b.put(1 + i, 3 + j, "▌", i < a ? C.lab : i < c ? "#7c7c7c" : "w.13");
+            let x = 1; for (const [n, v, k] of [["programs", r.used, C.lab], ["cache", r.cache, "#7c7c7c"], ["free", r.free, "w.22"]]) { b.put(x, 6, "▌", k); b.put(x + 2, 6, n, C.dim); b.put(x + 3 + n.length, 6, g1(v), C.val); x += Math.floor(w / 3) + 1; }
+            let y = 8; if (r.swap > 0) { const s = `${g1(r.swapped)} of ${g1(r.swap)}`; b.put(1, y, "swap", C.dim); b.meter(8, y, w - 9 - s.length, r.swapped / r.swap * 100); b.put(b.w - 1 - s.length, y, s, C.val); y += 2; }
+            Procs.progs.slice().sort((p, q) => q.mem - p.mem).slice(0, Math.max(0, b.h - y)).forEach((p, i) => { const s = P.size(p.mem); b.put(1, y + i, K.fit(p.name, w - 8), C.val); b.put(b.w - 1 - s.length, y + i, s, C.dim); });
         },
         // down stands on the line, up hangs from it
         network: b => {
@@ -73,44 +75,38 @@ Frame {
             pair(1, "down", P.rate(Sys.down) + "/s", "highest", P.rate(top("down")) + "/s"); pair(b.h - 1, "up", P.rate(Sys.up) + "/s", "today", Web.usedToday > 0 ? P.size(Web.usedToday) : "");
         },
         disks: b => {
-            const C = K.C, L = win.disks, st = L.length * 3 <= b.h ? 3 : 2; if (!L.length) b.put(1, 1, "Looking", C.dim);
-            L.slice(0, Math.floor((b.h + st - 2) / st)).forEach((d, i) => { const y = (st === 3 ? 1 : 0) + i * st, v = d.used / d.size * 100, t = `${P.size(d.size - d.used)} free`, q = Math.round(v) + "%"; b.put(1, y, K.fit(d.n, b.w - 24), C.lab, "", 1); b.put(b.w - 1 - q.length, y, q, v > 90 ? C.lab : C.val, "", v > 90); b.put(b.w - 7 - t.length, y, t, C.dim); b.meter(1, y + 1, b.w - 2, v); });
+            const C = K.C, L = win.disks, x = 1 + Math.min(16, Math.max(6, ...L.map(d => d.n.length))) + 2; if (!L.length) b.put(1, 1, "Looking", C.dim);
+            L.slice(0, b.h - 1).forEach((d, i) => { const v = d.used / d.size * 100, q = Math.round(v) + "%", t = `${P.size(d.size - d.used)} free`, y = 1 + i; b.put(1, y, K.fit(d.n, x - 3), C.val); b.meter(x, y, b.w - x - 21, v); b.put(b.w - 18, y, K.padL(q, 4), v > 90 ? C.lab : C.val, "", v > 90); b.put(b.w - 1 - t.length, y, t, C.dim); });
         },
-        processes: b => win.table(b, (p, q) => q.cpu - p.cpu || q.mem - p.mem, p => p.cpu, 25),
-        largest: b => win.table(b, (p, q) => q.mem - p.mem, p => p.mem, 5e8),
-        weather: b => wx.panel(b, -2, -1, b.w + 4, b.h + 2),
+        processes: b => {
+            const C = K.C, w = b.w, bat = Sys.watts >= 0.5, right = bat ? 25 : 17, nw = Math.min(26, w - right - 12), gw = w - nw - right - 2, L = Procs.progs.slice().sort((p, q) => q.cpu - p.cpu || q.mem - p.mem).slice(0, b.h - 2), top = Math.max(25, ...L.map(p => p.cpu));
+            b.fill(0, 1, w, 1, C.slab); for (const [x, s] of [[1, "name"], [w - 15, "cpu%"], [w - 4, "mem"], bat ? [w - 25, "about W"] : null].filter(Boolean)) b.put(x, 1, s, C.lab, C.slab, 1);
+            L.forEach((p, i) => { const y = i + 2, k = Math.round(p.cpu / top * gw); b.put(1, y, K.fit(p.name, nw - 2), p.off || p.cpu < .1 ? C.dim : C.val); for (let j = 0; j < k; j++) b.put(nw + j, y, "▌", K.level((j + 1) / gw * 130)); b.put(w - 17, y, K.padL(p.cpu.toFixed(1), 6), p.cpu > 50 ? C.lab : p.cpu < .1 ? C.low : C.val); b.put(w - 8, y, K.padL(P.size(p.mem), 7), C.dim); if (bat) b.put(w - 25, y, K.padL(Procs.watts(p).toFixed(1), 7), p.cpu < .1 ? C.low : C.dim); });
+        },
+        weather: b => wx.strip(b),
         clock: b => {
-            const C = K.C, d = clk.date, [t, ap] = K.h12(Qt.formatTime(d, "HH:mm")).split(" "), big = b.w >= 62 && b.h >= 12, e = big ? b.big(1, 1, t, C.lab, 4, 2) : b.big(1, 1, t); b.put(Math.min(b.w - 2, e + 1), big ? 10 : 5, ap, C.val);
+            const C = K.C, d = clk.date, [t, ap] = K.h12(Qt.formatTime(d, "HH:mm")).split(" "), big = b.w >= 62 && b.h >= 12, e = big ? b.big(1, 1, t, C.lab, 4, 2) : b.big(1, 1, t); big ? b.put(e - 2, 11, ap, C.val) : b.put(e + 1, 5, ap, C.val);
             b.put(1, b.h - 1, Qt.formatDate(d, "dddd d MMMM").toLowerCase(), C.val, "", 1);
             const hm = Qt.formatTime(d, "HH:mm"), n = Plans.of(d).find(p => !p.done && p.t > hm); if (n) { const s = K.fit(`${K.h12(n.t)} ${n.s}`, b.w - 28); b.put(b.w - 1 - s.length, b.h - 1, s, C.dim); }
-        },
-        // the seven days after today (today is in the calendar): the weather over what is planned
-        week: b => {
-            const C = K.C, cw = Math.floor((b.w + 3) / 7), w = cw - 5, now = new Date(), L = [1, 2, 3, 4, 5, 6, 7].map(i => { const D = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, 12), k = Plans.key(D); return { D: D, w: Wx.w ? Wx.w.all.find(x => x.day === k) : null, p: Plans.of(D) }; });
-            const K7 = L.filter(q => q.w), lo = Math.min(...K7.map(q => q.w.lo)), sc = w / Math.max(1, Math.max(...K7.map(q => q.w.hi)) - lo);
-            L.forEach((q, i) => {
-                const x = 1 + i * cw, day = i ? Qt.formatDate(q.D, "dddd").toLowerCase() : "tomorrow"; if (i) for (let j = 1; j < b.h; j++) b.put(x - 3, j, "│", "w.14");
-                b.put(x, 1, day, C.lab, "", 1); const num = Qt.formatDate(q.D, "d MMM").toLowerCase(); b.put(x + w - num.length, 1, num, C.dim);
-                if (q.w) { const from = Math.floor((q.w.lo - lo) * sc), to = Math.max(from + 1, Math.round((q.w.hi - lo) * sc)), hi = q.w.hi + "°", l = q.w.lo + "°", rain = q.w.rain.length ? Math.max(...q.w.rain) : 0;
-                    b.put(x, 2, K.fit(q.w.sky + (rain >= 10 && w > 24 ? `, ${Math.round(rain)}%` : ""), w - 9), C.val); b.put(x + w - hi.length - l.length - 1, 2, l, C.dim); b.put(x + w - hi.length, 2, hi, C.lab); for (let k = 0; k < w; k++) b.put(x + k, 3, "▌", k >= from && k < to ? K.level(((k + 1) / w) * 110) : "w.10"); }
-                let y = 5; const last = b.h - 1; q.p.some((t, k) => {
-                    const at = K.h12(t.t), in_ = 4 + (at ? at.length + 1 : 0), more = q.p.length - k, L2 = K.wrap(t.s, w - in_, 2), n = y + L2.length - 1 > last - (more > 1 ? 1 : 0) ? 1 : L2.length; if (y > last || y === last && more > 1) { b.put(x, last, `${more} more`, C.dim); return true; }
-                    b.put(x, y, t.done ? "[x]" : "[ ]", t.done ? C.low : C.lab); if (at) b.put(x + 4, y, at, C.dim); (n === 1 ? K.wrap(t.s, w - in_, 1) : L2).forEach((s, j) => b.put(x + in_, y + j, s, t.done ? C.low : C.val)); b.click(x, y, w, n, () => Plans.tick(q.D, k)); y += n; return false;
-                });
-            });
         },
         notes: b => {
             const C = K.C, on = win.on, lw = b.w > 70 ? 26 : 0, L = note.seen(), room = Math.max(1, Math.floor((b.h - 3) / 2)), at = Math.max(0, L.findIndex(f => f.path === note.path)), top = Math.max(0, at - room + 1);
             if (lw) { L.slice(top, top + room).forEach((f, k) => { const me = f.path === note.path, y = 1 + k * 2; if (me) b.fill(0, y, lw - 2, 1, C.slab); b.put(1, y, K.fit(E.name(Notes.text(f.path)), lw - 4), me ? C.lab : C.val, me ? C.slab : "", me); b.put(1, y + 1, Qt.formatDate(new Date(f.at), "d MMM"), C.low); b.click(0, y, lw, 2, () => note.load(f.path)); }); if (!L.length) b.put(1, 1, "No notes yet", C.dim); b.put(1, b.h - 1, "+", C.lab); b.put(3, b.h - 1, "new note", C.val); b.click(0, b.h - 1, lw, 1, () => note.fresh()); for (let j = 1; j < b.h; j++) b.put(lw, j, "│", "w.14"); }
             const X = lw ? lw + 3 : 1; note.body(b, X, 1, b.w - X - 2, b.h - 3, on, true); b.hints(X, b.h - 1, [["^n", "new"], ["^d", "delete"], ["^z", "undelete"]]);
         },
+        // the month, and from the chosen day on everything that is planned
         calendar: b => {
-            const C = K.C, d = cal.day, Y = d.getFullYear(), M = d.getMonth(), first = (new Date(Y, M, 1).getDay() + 6) % 7, n = new Date(Y, M + 1, 0).getDate(), now = Plans.key(new Date()), st = Math.max(4, Math.min(9, Math.floor((b.w - 1) / 7))), x = 1; b.put(x, 1, Qt.formatDate(d, "MMMM yyyy").toLowerCase(), C.lab, "", 1);
-            for (const [s, dx, m] of [["‹", 8, -1], ["›", 3, 1]]) { b.put(b.w - dx, 1, s, C.val); b.click(b.w - dx - 2, 1, 5, 1, () => cal.month(m)); }
-            "mo tu we th fr sa su".split(" ").forEach((s, i) => b.put(x + i * st, 3, K.padL(s, 3), C.low)); for (let i = 1; i <= n; i++) { const q = first + i - 1, D = new Date(Y, M, i, 12), t = Plans.key(D) === now, me = i === d.getDate(), cx = x + (q % 7) * st, y = 4 + Math.floor(q / 7), bg = t ? C.lab : me ? C.slab : ""; b.put(cx, y, K.padL(i, 3) + (Plans.of(D).some(p => !p.done) ? "•" : " "), t ? C.ink : q % 7 > 4 ? C.dim : C.val, bg, t); b.click(cx, y, st, 1, () => { cal.day = D; cal.row = -1; }); } b.click(0, 0, b.w, 10, () => {}, k => cal.month(k > 0 ? -1 : 1));
-            const L = Plans.of(d), T = 12, room = Math.max(1, b.h - T - 2), left = L.filter(p => !p.done).length, head = Plans.key(d) === now ? "today" : Qt.formatDate(d, "dddd d MMMM").toLowerCase(); b.put(x, T - 1, head, C.lab, "", 1); if (L.length) { const s = left ? `${left} to do` : "all done"; b.put(b.w - 1 - s.length, T - 1, s, C.dim); }
-            L.slice(0, room).forEach((t, i) => { const y = T + i, me = i === cal.row, bg = me ? C.hover : ""; if (me) b.fill(0, y, b.w, 1, bg); b.put(x, y, t.done ? "[x]" : "[ ]", t.done ? C.low : C.lab, bg); const e = t.t ? b.put(x + 4, y, K.h12(t.t), C.dim, bg) + 1 : x + 4; b.put(e, y, K.fit(t.s, b.w - e - 1), t.done ? C.low : C.val, bg); b.click(0, y, b.w, 1, () => Plans.tick(d, i)); });
-            const y = T + Math.min(L.length, room); if (cal.typing) { const e = b.put(x, y, K.clean(cal.typed).slice(-(b.w - x - 2)), C.val); b.put(e, y, " ", C.ink, C.lab); if (!cal.typed) b.put(x + 2, y, "2pm what to do", C.dim); } else if (!L.length) b.put(x, y, "Nothing planned", C.dim); b.put(x, b.h - 1, "a", C.lab); b.put(x + 2, b.h - 1, "add", C.dim); b.click(x, b.h - 1, 5, 1, () => cal.key("a"));
+            const C = K.C, d = cal.day, Y = d.getFullYear(), M = d.getMonth(), first = (new Date(Y, M, 1).getDay() + 6) % 7, n = new Date(Y, M + 1, 0).getDate(), now = Plans.key(new Date()), st = 6, wide = b.w > 90, mw = wide ? 44 : b.w, sy = b.h >= 17 && wide ? 2 : 1, x = 1; b.put(x, 1, Qt.formatDate(d, "MMMM yyyy").toLowerCase(), C.lab, "", 1);
+            for (const [s, dx, m] of [["‹", 38, -1], ["›", 42, 1]]) { b.put(x + dx - 3, 1, s, C.val); b.click(x + dx - 5, 1, 4, 1, () => cal.month(m)); }
+            "mo tu we th fr sa su".split(" ").forEach((s, i) => b.put(x + i * st, 3, K.padL(s, 3), C.low)); for (let i = 1; i <= n; i++) { const q = first + i - 1, D = new Date(Y, M, i, 12), t = Plans.key(D) === now, me = i === d.getDate(), cx = x + (q % 7) * st, y = 3 + sy + Math.floor(q / 7) * sy, bg = t ? C.lab : me ? C.slab : ""; b.put(cx, y, K.padL(i, 3) + (Plans.of(D).some(p => !p.done) ? "•" : " "), t ? C.ink : q % 7 > 4 ? C.dim : C.val, bg, t); b.click(cx, y, st, sy, () => { cal.day = D; cal.row = -1; }); } b.click(0, 0, mw, 4 + 6 * sy, () => {}, k => cal.month(k > 0 ? -1 : 1));
+            // the agenda: day, box, time, what
+            const X = wide ? mw + 4 : x, W = b.w - X - 1, key0 = Plans.key(d), later = Object.keys(Plans.days).filter(k => k > key0 && Plans.days[k].some(p => !p.done)).sort().map(k => { const [y, m, q] = k.split("-"); return new Date(+y, m - 1, +q, 12); }), today = new Date(), say = D => { const n = Math.round((new Date(D.getFullYear(), D.getMonth(), D.getDate()) - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 864e5); return n === 0 ? "today" : n === 1 ? "tomorrow" : Qt.formatDate(D, n > 1 && n < 7 ? "dddd" : "ddd d MMM").toLowerCase(); };
+            let y = wide ? 1 : 5 + 6 * sy; const last = b.h - 3, row = (D, t, i, top) => { const mine = Plans.key(D) === key0, me = mine && i === cal.row, bg = me ? C.hover : ""; if (me) b.fill(X - 1, y, W + 1, 1, bg); if (top) b.put(X, y, say(D), mine ? C.lab : C.val, bg, mine); b.put(X + 12, y, t.done ? "[x]" : "[ ]", t.done ? C.low : C.lab, bg); b.put(X + 16, y, K.padL(K.h12(t.t), 8), t.done ? C.low : C.dim, bg); b.put(X + 26, y, K.fit(t.s, W - 26), t.done ? C.low : C.val, bg); b.click(X, y, W, 1, () => Plans.tick(D, i)); y++; };
+            if (wide) for (let j = 1; j < b.h; j++) b.put(X - 3, j, "│", "w.14");
+            const L = Plans.of(d); L.forEach((t, i) => { if (y <= last) row(d, t, i, i === 0); }); if (!L.length) { b.put(X, y, say(d), C.lab, "", 1); if (!cal.typing) b.put(X + 12, y++, "Nothing planned", C.dim); }
+            if (cal.typing) { const e = b.put(X + 12, y, K.clean(cal.typed).slice(-(W - 14)), C.val); b.put(e, y, " ", C.ink, C.lab); if (!cal.typed) b.put(X + 14, y, "2pm what to do", C.dim); y++; }
+            for (const D of later) { y++; let top = true; Plans.of(D).forEach((t, i) => { if (!t.done && y <= last) { row(D, t, i, top); top = false; } }); if (y > last) break; }
+            b.put(X, b.h - 1, "a", C.lab); b.put(X + 2, b.h - 1, "add", C.dim); b.click(X, b.h - 1, 5, 1, () => cal.key("a"));
         },
         // the cover (see `art`) or a record, the title beside it, the time below
         music: b => {
@@ -124,11 +120,6 @@ Frame {
     function number(b, v, L) { const e = b.big(1, 1, Math.max(0, Math.round(v))); b.put(e + 1, 5, "%", K.C.val); L.filter(q => q[1]).forEach(([n, a], i) => { b.put(1, 7 + i, n, K.C.dim); b.put(7, 7 + i, a, K.C.val); }); }
     // how far back a graph goes: a reading every 2 seconds, two to a cell
     function past(b, x, y, w) { const m = Math.round(w * 4 / 60); b.put(x, y, m + " min ago", K.C.low); b.put(x + w - 3, y, "now", K.C.low); }
-    function table(b, order, value, least) {
-        const C = K.C, w = b.w, bat = Sys.watts >= 0.5, right = bat ? 25 : 17, nw = Math.min(24, Math.floor(w * .3)), gw = w - nw - right - 3, L = Procs.progs.slice().sort(order).slice(0, b.h - 2), top = Math.max(least, ...L.map(value));
-        b.put(1, 1, "name", C.low); b.put(w - 15, 1, "cpu%", C.low); b.put(w - 4, 1, "mem", C.low); if (bat) b.put(w - 25, 1, "about W", C.low);
-        L.forEach((p, i) => { const y = i + 2, k = Math.round(value(p) / top * gw), hot = i === 0; b.put(1, y, K.fit(p.name, nw - 2), p.off ? C.dim : hot ? C.lab : C.val, "", hot); for (let j = 0; j < k; j++) b.put(nw + j, y, "▌", K.level((j + 1) / gw * 130)); b.put(w - 17, y, K.padL(p.cpu.toFixed(1), 6), p.cpu > 50 ? C.lab : C.val); b.put(w - 8, y, K.padL(P.size(p.mem), 7), C.val); if (bat) b.put(w - 25, y, K.padL(Procs.watts(p).toFixed(1), 7), C.dim); });
-    }
     // a record in dots, for songs without a cover and for silence
     function record(b, x, y, w, h, on) {
         const R = h * 10 - 2, dot = [[1, 8], [2, 16], [4, 32], [64, 128]];
@@ -138,8 +129,8 @@ Frame {
             b.put(x + i, y + j, String.fromCharCode(0x2800 + bits), Math.hypot(dx, dy) / R < .33 ? K.C.dim : light ? on ? "#9a9a9a" : "#6e6e6e" : on ? "#5e5e5e" : "#3a3a3a");
         }
     }
-    readonly property var tags: ({ clock: "today", week: "next 7 days", processes: "processes by cpu", largest: "processes by memory" })
-    name: K.title(tags[kind] || kind); on: g.activeFocus && g.Window.active
+    title: kind === "notes" && note.path ? "~/Notes/" + note.path.split("/").pop() : kind === "cpu" ? Sys.cpuName : kind === "gpu" ? Sys.gpuName : kind === "processes" ? Procs.progs.length + " running" : ""
+    name: K.title(kind); on: g.activeFocus && g.Window.active
     onOnChanged: g.redraw()
     Grid {
         id: g; x: 16; y: 20; width: win.width - 32; height: win.height - 40; theme: Conf.theme; glow: Conf.fx; paint: b => { const f = win.draws[win.kind]; if (f) f(b); }

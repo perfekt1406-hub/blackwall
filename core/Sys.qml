@@ -11,6 +11,8 @@ Singleton {
     id: s
     property real cpu: 0
     property real gpu: -1               // the NVIDIA card if there is one, else the graphics that have a file for it
+    property string cpuName: ""         // as short as people say it
+    property string gpuName: ""
     property real nv: -1
     property real nvTmp: -1             // its temperature
     property real nvW: -1               // watts
@@ -58,6 +60,7 @@ Singleton {
         tick();
     }
     FileView { id: fStat; path: "/proc/stat"; blockLoading: true; printErrors: false }
+    FileView { path: "/proc/cpuinfo"; printErrors: false; onLoaded: s.cpuName = (/model name\s*: (.*)/.exec(text()) || ["", ""])[1].replace(/\((R|TM)\)|CPU|Processor|w\/.*|with .*|@.*/g, "").replace(/\s+/g, " ").trim() }
     FileView { id: fMem; path: "/proc/meminfo"; blockLoading: true; printErrors: false }
     FileView { id: fNet; path: "/proc/net/dev"; blockLoading: true; printErrors: false }
     FileView { id: fBri; blockLoading: true; printErrors: false }
@@ -74,8 +77,8 @@ Singleton {
     property bool nvWas: false
     Process {
         id: smi; running: true
-        command: ["sh", "-c", "ls /proc/driver/nvidia/gpus/* >/dev/null 2>&1 && exec nvidia-smi --query-gpu=utilization.gpu,temperature.gpu,power.draw,memory.used,memory.total --format=csv,noheader,nounits -l 2 2>/dev/null"]
-        stdout: SplitParser { onRead: l => { const p = l.split(",").map(x => { const v = parseFloat(x); return isNaN(v) ? -1 : v; }); s.nv = p[0]; s.nvTmp = p[1] ?? -1; s.nvW = p[2] ?? -1; s.nvUsed = p[3] >= 0 ? p[3] / 1024 : -1; s.nvAll = p[4] > 0 ? p[4] / 1024 : -1; } }
+        command: ["sh", "-c", "ls /proc/driver/nvidia/gpus/* >/dev/null 2>&1 && exec nvidia-smi --query-gpu=utilization.gpu,temperature.gpu,power.draw,memory.used,memory.total,name --format=csv,noheader,nounits -l 2 2>/dev/null"]
+        stdout: SplitParser { onRead: l => { const p = l.split(",").map(x => { const v = parseFloat(x); return isNaN(v) ? -1 : v; }); s.nv = p[0]; s.nvTmp = p[1] ?? -1; s.nvW = p[2] ?? -1; s.nvUsed = p[3] >= 0 ? p[3] / 1024 : -1; s.nvAll = p[4] > 0 ? p[4] / 1024 : -1; s.gpuName = (l.split(",")[5] || "").replace(/NVIDIA|GeForce|GPU/g, "").replace(/\s+/g, " ").trim(); } }
         onExited: { s.nv = s.nvTmp = s.nvW = s.nvUsed = s.nvAll = -1; }
     }
     Timer { interval: 15000; running: !smi.running; repeat: true; onTriggered: smi.running = true }

@@ -1,4 +1,5 @@
 # desktops 4 and 5 filled with made-up content (run by real.sh: SCRIPT=desks.sh); pictures 4.png and 5.png
+pkill -f test/back; BACK=$(jq -r .wall /home/user/.local/state/blackwall/settings.json) qs -p $SRC/test/back >/dev/null 2>&1 &
 kill $K $Q; sleep .5; mkdir -p home/Notes state/blackwall; n=0
 note() { printf '%b' "$2" > "home/Notes/$1.md"; n=$((n + 1)); touch -d "-$n day" "home/Notes/$1.md"; }
 note trip '# Trip north\n\nNight train leaves at 9:40 pm, platform 4.\nSeats 61 and 62, carriage 7.\n\n## Pack\n\n- [x] passports\n- [x] chargers\n- [ ] warm socks\n- [ ] book for the train\n- [ ] film for the camera\n\n## Ask Sam\n\nDoes the cabin have a kettle?\nWho feeds the cat until Sunday?\n'
