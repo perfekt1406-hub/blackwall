@@ -18,6 +18,8 @@ hl.layer_rule({ match = { namespace = "tui-shot" }, no_anim = true })
 hl.config({ general = { border_size = 0, gaps_in = { top = 30, right = 24, bottom = 30, left = 24 }, gaps_out = { top = 40, right = 32, bottom = 40, left = 32 } }, decoration = { rounding = 0, shadow = { enabled = false }, blur = { enabled = true, size = 7, passes = 3, brightness = 0.8, vibrancy = 0.1 } }, animations = { enabled = false } })
 -- the glass (tui-frame) already blurs what is behind it: a see-through window on top must not blur it again
 hl.window_rule({ match = { class = ".*" }, no_blur = true })
+-- the glass is under the tiled windows only: a floating terminal, which has no background of its own, gets kitty's black
+hl.window_rule({ match = { class = "^(kitty|host-terminal)$", float = true, fullscreen = false }, force_rgbx = true, opacity = "0.86 override" })
 -- a new window always opens in the bottom right corner: just before it gets its place, the tile in that corner becomes the
 -- one that is split, and the new one takes its right or lower half. Floating windows (dialogs) are not touched.
 local function corner(id)

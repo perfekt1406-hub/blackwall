@@ -1,10 +1,10 @@
 #!/bin/bash
 # As root in the VM: the whole thing in a private Hyprland (inside the hidden sway, drawn by the GPU), with real kitty windows.
-# real.sh SRCDIR   pictures in /tmp/tuireal
+# real.sh SRCDIR   pictures in /tmp/tuireal; SCRIPT=float.sh runs that one instead of the usual pictures; MEM=800 for a smaller limit
 if [ "$2" != inside ]; then
-  A=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo); [ $A -lt 2000 ] && { echo "too little memory free: $A MB, not testing"; exit 3; }
+  A=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo); M=${MEM:-1700}; [ $A -lt $((M + 300)) ] && { echo "too little memory free: $A MB, not testing"; exit 3; }
   rm -rf /tmp/tuireal; mkdir /tmp/tuireal; chown -R user:user /tmp/tuireal "$1"
-  exec systemd-run --quiet --wait --pipe --collect --uid=user --gid=user -p CPUQuota=100% -p MemoryMax=1700M -p MemorySwapMax=0 -p Nice=19 -p CPUWeight=1 -p RuntimeMaxSec=70 -E TUI_TEST=1 dbus-run-session -- bash -c "bash \"$0\" \"$1\" inside" 2>/tmp/tuireal/err
+  exec systemd-run --quiet --wait --pipe --collect --uid=user --gid=user -p CPUQuota=100% -p MemoryMax=${M}M -p MemorySwapMax=0 -p Nice=19 -p CPUWeight=1 -p RuntimeMaxSec=70 -E TUI_TEST=1 -E SCRIPT="$SCRIPT" dbus-run-session -- bash -c "bash \"$0\" \"$1\" inside" 2>/tmp/tuireal/err
 fi
 SRC=$1; T=/tmp/tuireal; cd $T; export XDG_RUNTIME_DIR=$T/run HOME=$T/home XDG_STATE_HOME=$T/state XDG_CONFIG_HOME=$T/home/.config XDG_CACHE_HOME=$T/cache QT_QPA_PLATFORM=wayland QT_FORCE_STDERR_LOGGING=1 TUI_WEATHER=$SRC/test/weather.json
 unset WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SIGNATURE; mkdir -p run home/.config/kitty state cache; chmod 700 run
@@ -27,6 +27,7 @@ kitty --class kitty sh -c 'ls -la /usr/share/hypr; sleep 60' >kitty.log 2>&1 & K
 hyprctl eval "DIR=\"$SRC\"; dofile(DIR .. \"/bin/hypr.lua\")"
 sed -n "/^TERMCONF=/p;/^term()/p" $SRC/bin/blackwall > term.sh; (DIR=$SRC; pkill() { kill -USR1 $K; }; . ./term.sh; term on)
 qs -p $SRC >qs.log 2>&1 & Q=$!; sleep 4; . $SRC/test/lib.sh $SRC
+[ -n "$SCRIPT" ] && { . "$SRC/test/$SCRIPT"; kill $Q $HP; exit; }
 grim one.png; kitty sh -c 'cat /etc/os-release; sleep 60' >>kitty.log 2>&1 & sleep 2; kitty sh -c 'uname -a; sleep 60' >>kitty.log 2>&1 & sleep 2.5; grim three.png
 hyprctl clients -j | jq -r '.[] | "\(.class) \(.at) \(.size)"'; hyprctl monitors -j | jq -r '.[] | "\(.width)x\(.height) reserved \(.reserved)"'
 q tui toggle side >/dev/null; sleep 1.5; grim side.png; q tui toggle side >/dev/null; q tui toggle settings >/dev/null; sleep 1.2; grim settings.png
