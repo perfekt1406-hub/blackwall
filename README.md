@@ -116,7 +116,7 @@ makepkg -si
 cat fetch.zsh >> ~/.zshrc
 ```
 
-From then on it starts in every new kitty window and stops at the first key you press. For the boxes the author uses, copy `fastfetch.jsonc` to `~/.config/fastfetch/config.jsonc`. This replaces your own fastfetch configuration.
+From then on it starts in every new kitty window and stops at the first key you press. For the boxes around the text, copy `fastfetch.jsonc` to `~/.config/fastfetch/config.jsonc`. This replaces your own fastfetch configuration.
 
 ## What will surprise you
 
@@ -150,8 +150,8 @@ For now they only work for an account named `user`. They need root to run with a
 
 ## Credits
 
-The idea for the pop-ups comes from [43PR's dotfiles](https://github.com/43PR/dotfiles), and the code here is new. If you use those dotfiles, the wallpaper window calls their script, which also adjusts the colours of other programs.
+The idea for the pop-ups comes from [43PR's dotfiles](https://github.com/43PR/dotfiles), and the code here is new. One file is theirs: `fetch/fastfetch.jsonc` is their fastfetch configuration with a different logo. If you use those dotfiles, the wallpaper window calls their script, which also adjusts the colours of other programs.
 
 ## License
 
-[MIT](LICENSE). The patch in `fetch/` changes the work of areofyl and stays under the [ISC license](fetch/LICENSE) of that project.
+[MIT](LICENSE). The patch in `fetch/` changes the work of areofyl and stays under the [ISC license](fetch/LICENSE) of that project. `fetch/fastfetch.jsonc` is under the [MIT license of 43PR](fetch/LICENSE-43PR).
