@@ -98,7 +98,7 @@ Frame {
         },
         // a page to write on; beside it the other notes, enough of each to read
         notes: b => {
-            const C = K.C, on = win.on, cards = b.w > 110 ? 52 : 0, L = note.seen(), pw = b.w - cards - (cards ? 3 : 0), mw = Math.min(84, pw - 6), X = Math.max(1, Math.floor((pw - mw) / 2)), room = Math.max(1, Math.floor((b.h - 3) / 6)), at = Math.max(0, L.findIndex(f => f.path === note.path)), top = Math.max(0, at - room + 1);
+            const C = K.C, on = win.on, side = b.w > 110, L = note.seen(), mw = Math.min(84, b.w - (side ? 58 : 6)), X = side ? 1 : Math.max(1, Math.floor((b.w - mw) / 2)), pw = X + mw + 2, cards = side ? b.w - pw - 3 : 0, room = Math.max(1, Math.floor((b.h - 3) / 6)), at = Math.max(0, L.findIndex(f => f.path === note.path)), top = Math.max(0, at - room + 1);
             note.body(b, X, 1, mw, b.h - 3, on, true); b.hints(X, b.h - 1, [["^n", "new"], ["^d", "delete"], ["^z", "undelete"]]); const words = (note.doc.text().match(/[^\s#*\[\]-]+/g) || []).length + " words"; b.put(X + mw - words.length, b.h - 1, words, C.low);
             if (!cards) return; const x = pw + 3; for (let j = 1; j < b.h; j++) b.put(pw, j, "│", "w.14"); if (!L.length) b.put(x, 1, "No notes yet", C.dim);
             let y = 1; for (const f of L.slice(top)) { const me = f.path === note.path, d = Qt.formatDate(new Date(f.at), "d MMM"), t = Notes.text(f.path), lines = String(t).split("\n").filter(l => l.trim()).slice(1, 5); if (y + lines.length > b.h - 3) break; if (me) b.fill(x - 1, y, cards, 1, C.slab); b.put(x, y, K.fit(E.name(t), cards - 10), me ? C.lab : C.val, me ? C.slab : "", 1); b.put(x + cards - 2 - d.length, y, d, C.dim, me ? C.slab : ""); lines.forEach((l, i) => b.put(x, y + 1 + i, K.fit(l.trim(), cards - 2), C.dim)); b.click(x - 1, y, cards, lines.length + 1, () => note.load(f.path)); y += lines.length + 2; }
@@ -154,7 +154,7 @@ Frame {
         }
     }
     // the album cover in blocks as big as the dots of the graphs, in the greys (or the hue) of the theme
-    readonly property int artRows: 2 * Math.floor(Math.max(4, Math.min(16, g.rows - 4, (g.cols - 24) / 2.5)) / 2)
+    readonly property int artRows: 2 * Math.floor(Math.max(4, Math.min(18, g.rows - 4, (g.cols - 24) / 2.5)) / 2)
     Item {
         id: art
         readonly property bool ready: win.kind === "music" && !!win.player && pic.status === Image.Ready
